@@ -3,6 +3,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 import { COLORS } from '../theme/colors';
 
@@ -25,12 +26,32 @@ const Tab = createBottomTabNavigator();
 function VerifiedTabs() {
   return (
     <Tab.Navigator
-      screenOptions={{
+      screenOptions={({ route }) => ({
         headerStyle: { backgroundColor: COLORS.primary },
         headerTintColor: '#FFFFFF',
         tabBarActiveTintColor: COLORS.primary,
         tabBarInactiveTintColor: COLORS.textMuted,
-      }}
+        tabBarStyle: {
+          height: 62,
+          paddingBottom: 8,
+          paddingTop: 6,
+          backgroundColor: COLORS.surface,
+          borderTopColor: COLORS.border,
+        },
+        tabBarLabelStyle: {
+          fontSize: 12,
+          fontWeight: '700',
+        },
+        tabBarIcon: ({ focused, color, size }) => {
+          const iconMap = {
+            DashboardTab: focused ? 'grid' : 'grid-outline',
+            CustomersTab: focused ? 'people' : 'people-outline',
+            RedeemTab: focused ? 'gift' : 'gift-outline',
+            TransactionsTab: focused ? 'receipt' : 'receipt-outline',
+          };
+          return <Ionicons name={iconMap[route.name] || 'ellipse'} size={size} color={color} />;
+        },
+      })}
     >
       <Tab.Screen name="DashboardTab" component={DashboardScreen} options={{ title: 'Dashboard' }} />
       <Tab.Screen name="CustomersTab" component={CustomersScreen} options={{ title: 'Customers' }} />
