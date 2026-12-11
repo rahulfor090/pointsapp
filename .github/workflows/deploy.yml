@@ -14,33 +14,27 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
-      - name: Upload application to server
-        uses: appleboy/scp-action@v1
+      - name: Deploy using rsync
+        uses: burnett01/rsync-deployments@v9
         with:
-          host: ${{ secrets.SERVER_HOST }}
-          username: ${{ secrets.SERVER_USER }}
-          key: ${{ secrets.SERVER_SSH_KEY }}
-          source: "./"
-          target: "/var/www/html/prince_app"
-          overwrite: true
-          rm: false
-          strip_components: 0
-          exclude: |
-            .git
-            .github
-            node_modules
-            .env
-            .DS_Store
+          switches: >-
+            -avzr
+            --delete
+            --exclude=.git/
+            --exclude=.github/
+            --exclude=node_modules/
+            --exclude=.env
+            --exclude=.env.*
+            --exclude=.DS_Store
+          path: ./
+          remote_path: /var/www/html/prince_app/
+          remote_host: ${{ secrets.SERVER_HOST }}
+          remote_port: 22
+          remote_user: ${{ secrets.SERVER_USER }}
+          remote_key: ${{ secrets.SERVER_SSH_KEY }}
 
-      - name: Set server permissions
-        uses: appleboy/ssh-action@v1
-        with:
-          host: ${{ secrets.SERVER_HOST }}
-          username: ${{ secrets.SERVER_USER }}
-          key: ${{ secrets.SERVER_SSH_KEY }}
-          script: |
-            sudo chown -R ubuntu:ubuntu /var/www/html/prince_app
-            echo "Deployment files uploaded successfully"
+      - name: Deployment completed
+        run: echo "PointsApp deployment successful!"
 
