@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter, NavLink, Navigate, Route, Routes } from 'react-router-dom';
+import { HashRouter, NavLink, Navigate, Route, Routes } from 'react-router-dom';
 import { AdminAuthProvider, useAdminAuth } from './context/AdminAuthContext';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
@@ -45,15 +45,14 @@ function ProtectedLayout() {
 }
 
 export default function App() {
-  const basename = (import.meta.env.BASE_URL || '/').replace(/\/$/, '') || '/';
   return (
     <AdminAuthProvider>
-      <BrowserRouter basename={basename}>
+      <HashRouter>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/*" element={<ProtectedLayout />} />
         </Routes>
-      </BrowserRouter>
+      </HashRouter>
     </AdminAuthProvider>
   );
 }
