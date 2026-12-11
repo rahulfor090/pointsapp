@@ -4,11 +4,13 @@
     "slug": "prince-points-shopkeeper",
     "version": "1.0.0",
     "orientation": "portrait",
+    "icon": "./assets/images/prince-points-logo.jpg",
     "userInterfaceStyle": "light",
     "android": {
       "package": "com.itfosters.points",
       "versionCode": 1,
       "adaptiveIcon": {
+        "foregroundImage": "./assets/images/prince-points-logo.jpg",
         "backgroundColor": "#1E3A8A"
       }
     },
