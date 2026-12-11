@@ -1,0 +1,21 @@
+version: '3.9'
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: prince_points_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: prince_root_password
+      MYSQL_DATABASE: prince_points
+      MYSQL_USER: prince_user
+      MYSQL_PASSWORD: prince_password
+    ports:
+      - '3306:3306'
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+    command: --default-authentication-plugin=mysql_native_password
+
+volumes:
+  mysql_data:

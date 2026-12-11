@@ -1,0 +1,270 @@
+import React, { useEffect, useState } from 'react';
+import {
+  View,
+  Text,
+  Image,
+  ScrollView,
+  TouchableOpacity,
+  StyleSheet,
+  KeyboardAvoidingView,
+  Platform,
+} from 'react-native';
+import apiClient, { getApiErrorMessage } from '../../api/client';
+import { AppInput, ErrorBanner, PrimaryButton, SecondaryButton } from '../../components/UI';
+import { CelebrationPop, FadeSlideIn } from '../../components/AnimatedUI';
+import { COLORS } from '../../theme/colors';
+import { formatINR, generateIdempotencyKey } from '../../utils/format';
+
+const GIFT_IMG = require('../../../assets/images/reward-gift.jpg');
+
+export default function AddTransactionScreen({ route, navigation }) {
+  const preselected = route.params?.customer || null;
+
+  const [mobileNumber, setMobileNumber] = useState(preselected?.mobile_number || '');
+  const [customerName, setCustomerName] = useState(preselected?.customer_name || '');
+  const [selectedCustomerId, setSelectedCustomerId] = useState(preselected?.id || null);
+  const [suggestions, setSuggestions] = useState([]);
+
+  const [purchaseAmount, setPurchaseAmount] = useState('');
+  const [loyaltyPercentage, setLoyaltyPercentage] = useState('5.00');
+  const [notes, setNotes] = useState('');
+  const [idempotencyKey, setIdempotencyKey] = useState(() => generateIdempotencyKey('tx'));
+
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [successData, setSuccessData] = useState(null);
+
+  useEffect(() => {
+    apiClient
+      .get('/shop/settings')
+      .then((res) => {
+        if (res.data.data?.default_loyalty_percentage !== undefined) {
+          setLoyaltyPercentage(String(res.data.data.default_loyalty_percentage));
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const q = mobileNumber.trim();
+    if (selectedCustomerId || q.length < 3) {
+      setSuggestions([]);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      try {
+        const res = await apiClient.get('/customers/search', { params: { q } });
+        setSuggestions(res.data.data || []);
+      } catch {
+        setSuggestions([]);
+      }
+    }, 220);
+    return () => clearTimeout(timer);
+  }, [mobileNumber, selectedCustomerId]);
+
+  const handleSelectCustomer = (c) => {
+    setSelectedCustomerId(c.id);
+    setMobileNumber(c.mobile_number);
+    setCustomerName(c.customer_name || '');
+    setSuggestions([]);
+  };
+
+  const handleMobileChange = (val) => {
+    setSelectedCustomerId(null);
+    setMobileNumber(val);
+    setSuccessData(null);
+  };
+
+  const previewRewards = (() => {
+    const amt = Number(purchaseAmount);
+    const pct = Number(loyaltyPercentage);
+    if (!Number.isFinite(amt) || !Number.isFinite(pct) || amt <= 0) return '0.00';
+    return ((amt * pct) / 100).toFixed(2);
+  })();
+
+  const handleSubmit = async () => {
+    setError('');
+    setSuccessData(null);
+    if (!selectedCustomerId && !/^[6-9]\d{9}$/.test(mobileNumber.trim())) {
+      setError('Enter a valid 10-digit customer mobile number.');
+      return;
+    }
+    const amt = Number(purchaseAmount);
+    if (!Number.isFinite(amt) || amt <= 0) {
+      setError('Enter a valid purchase amount greater than ₹0.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const payload = {
+        customerId: selectedCustomerId || undefined,
+        mobileNumber: selectedCustomerId ? undefined : mobileNumber.trim(),
+        customerName: customerName.trim() || undefined,
+        purchaseAmount: amt,
+        loyaltyPercentage: Number(loyaltyPercentage),
+        notes: notes.trim() || undefined,
+        idempotencyKey,
+      };
+      const res = await apiClient.post('/transactions', payload);
+      setSuccessData(res.data.data);
+      setPurchaseAmount('');
+      setNotes('');
+      setIdempotencyKey(generateIdempotencyKey('tx'));
+    } catch (err) {
+      setError(getApiErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ErrorBanner message={error} />
+
+        {successData ? (
+          <CelebrationPop>
+            <View style={styles.successBox}>
+              <Image source={GIFT_IMG} style={styles.successImg} resizeMode="cover" />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.successTitle}>Transaction Saved!</Text>
+                <Text style={styles.successText}>Ref: {successData.transaction.transaction_ref}</Text>
+                <Text style={styles.successText}>
+                  Earned: +{formatINR(successData.transaction.points_earned)}
+                </Text>
+                <Text style={styles.successBalance}>
+                  Balance: {formatINR(successData.updatedBalance)}
+                </Text>
+              </View>
+            </View>
+          </CelebrationPop>
+        ) : null}
+
+        <FadeSlideIn delay={40} distance={14} style={styles.formCard}>
+          <AppInput
+            label="Customer Mobile Number *"
+            value={mobileNumber}
+            onChangeText={handleMobileChange}
+            placeholder="Type mobile number..."
+            keyboardType="phone-pad"
+            maxLength={10}
+          />
+
+          {suggestions.length > 0 ? (
+            <View style={styles.suggestionBox}>
+              {suggestions.map((c) => (
+                <TouchableOpacity
+                  key={c.id}
+                  style={styles.suggestionItem}
+                  onPress={() => handleSelectCustomer(c)}
+                >
+                  <Text style={styles.suggestionMobile}>{c.mobile_number}</Text>
+                  <Text style={styles.suggestionName}>
+                    {c.customer_name || 'Unnamed'} • Bal: {formatINR(c.available_balance)}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          ) : null}
+
+          <AppInput
+            label="Customer Name (Auto-filled or Optional)"
+            value={customerName}
+            onChangeText={setCustomerName}
+            placeholder="e.g. Rahul"
+            editable={!selectedCustomerId}
+          />
+
+          <AppInput
+            label="Purchase Amount (₹) *"
+            value={purchaseAmount}
+            onChangeText={setPurchaseAmount}
+            placeholder="e.g. 500"
+            keyboardType="decimal-pad"
+          />
+
+          <AppInput
+            label="Loyalty Percentage (%)"
+            value={loyaltyPercentage}
+            onChangeText={setLoyaltyPercentage}
+            placeholder="5"
+            keyboardType="decimal-pad"
+          />
+
+          <View style={styles.previewCard}>
+            <Text style={styles.previewLabel}>Estimated Reward Points</Text>
+            <Text style={styles.previewValue}>{formatINR(previewRewards)}</Text>
+          </View>
+
+          <AppInput
+            label="Notes / Bill Ref (Optional)"
+            value={notes}
+            onChangeText={setNotes}
+            placeholder="Optional note"
+          />
+
+          <PrimaryButton title="Save Transaction" onPress={handleSubmit} loading={loading} />
+          <View style={{ height: 10 }} />
+          <SecondaryButton title="Back to Dashboard" onPress={() => navigation.goBack()} />
+        </FadeSlideIn>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: COLORS.background },
+  content: { padding: 16, paddingBottom: 40 },
+  formCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 18,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  suggestionBox: {
+    backgroundColor: COLORS.primarySoft,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: COLORS.primaryLight,
+    marginBottom: 14,
+    marginTop: -6,
+  },
+  suggestionItem: {
+    padding: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#DBEAFE',
+  },
+  suggestionMobile: { fontSize: 16, fontWeight: '700', color: COLORS.primary },
+  suggestionName: { fontSize: 13, color: COLORS.textMuted, marginTop: 2 },
+  previewCard: {
+    backgroundColor: COLORS.secondaryLight,
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 14,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  previewLabel: { fontSize: 14, fontWeight: '700', color: COLORS.warning },
+  previewValue: { fontSize: 22, fontWeight: '900', color: COLORS.secondary },
+  successBox: {
+    backgroundColor: COLORS.successBg,
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#86EFAC',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  successImg: { width: 64, height: 64, borderRadius: 14 },
+  successTitle: { fontSize: 17, fontWeight: '800', color: COLORS.success, marginBottom: 2 },
+  successText: { fontSize: 13, color: COLORS.text },
+  successBalance: { fontSize: 16, fontWeight: '900', color: COLORS.success, marginTop: 2 },
+});

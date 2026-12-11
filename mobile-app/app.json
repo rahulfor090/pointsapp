@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "Prince Points",
+    "slug": "prince-points-shopkeeper",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "com.itfosters.meditation",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#1E3A8A"
+      }
+    },
+    "plugins": [
+      "expo-secure-store",
+      "expo-asset"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "2288fa7c-dec6-4e5e-b064-389aa1770058"
+      }
+    }
+  }
+}

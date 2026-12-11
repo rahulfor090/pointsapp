@@ -1,0 +1,13 @@
+.git/
+.expo/
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+.DS_Store
+*.log
+coverage/
+dist/
+web-build/
+*.zip
+*.tar
+*.gz

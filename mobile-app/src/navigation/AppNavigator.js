@@ -1,0 +1,81 @@
+import React from 'react';
+import { ActivityIndicator, View } from 'react-native';
+import { NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { useAuth } from '../context/AuthContext';
+import { COLORS } from '../theme/colors';
+
+import OtpLoginScreen from '../screens/auth/OtpLoginScreen';
+import RegistrationScreen from '../screens/auth/RegistrationScreen';
+import ShopStatusScreen from '../screens/auth/ShopStatusScreen';
+import DashboardScreen from '../screens/dashboard/DashboardScreen';
+import CustomersScreen from '../screens/customers/CustomersScreen';
+import CustomerDetailsScreen from '../screens/customers/CustomerDetailsScreen';
+import AddTransactionScreen from '../screens/transactions/AddTransactionScreen';
+import TransactionHistoryScreen from '../screens/transactions/TransactionHistoryScreen';
+import RedeemPointsScreen from '../screens/redemptions/RedeemPointsScreen';
+import ReportsScreen from '../screens/reports/ReportsScreen';
+import ShopSettingsScreen from '../screens/settings/ShopSettingsScreen';
+import ProfileScreen from '../screens/settings/ProfileScreen';
+
+const Stack = createNativeStackNavigator();
+const Tab = createBottomTabNavigator();
+
+function VerifiedTabs() {
+  return (
+    <Tab.Navigator
+      screenOptions={{
+        headerStyle: { backgroundColor: COLORS.primary },
+        headerTintColor: '#FFFFFF',
+        tabBarActiveTintColor: COLORS.primary,
+        tabBarInactiveTintColor: COLORS.textMuted,
+      }}
+    >
+      <Tab.Screen name="DashboardTab" component={DashboardScreen} options={{ title: 'Dashboard' }} />
+      <Tab.Screen name="CustomersTab" component={CustomersScreen} options={{ title: 'Customers' }} />
+      <Tab.Screen name="RedeemTab" component={RedeemPointsScreen} options={{ title: 'Redeem' }} />
+      <Tab.Screen name="TransactionsTab" component={TransactionHistoryScreen} options={{ title: 'History' }} />
+    </Tab.Navigator>
+  );
+}
+
+export default function AppNavigator() {
+  const { loading, isAuthenticated, registrationToken, shopProfile } = useAuth();
+
+  if (loading) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+        <ActivityIndicator size="large" color={COLORS.primary} />
+      </View>
+    );
+  }
+
+  return (
+    <NavigationContainer>
+      <Stack.Navigator
+        screenOptions={{
+          headerStyle: { backgroundColor: COLORS.primary },
+          headerTintColor: '#FFFFFF',
+        }}
+      >
+        {!isAuthenticated && registrationToken ? (
+          <Stack.Screen name="Registration" component={RegistrationScreen} options={{ headerShown: false }} />
+        ) : !isAuthenticated ? (
+          <Stack.Screen name="OtpLogin" component={OtpLoginScreen} options={{ headerShown: false }} />
+        ) : shopProfile?.account_status !== 'VERIFIED' ? (
+          <Stack.Screen name="ShopStatus" component={ShopStatusScreen} options={{ title: 'Verification Status' }} />
+        ) : (
+          <>
+            <Stack.Screen name="MainTabs" component={VerifiedTabs} options={{ headerShown: false }} />
+            <Stack.Screen name="AddTransaction" component={AddTransactionScreen} options={{ title: 'Add Transaction' }} />
+            <Stack.Screen name="CustomerDetails" component={CustomerDetailsScreen} options={{ title: 'Customer Details' }} />
+            <Stack.Screen name="Reports" component={ReportsScreen} options={{ title: 'Reports' }} />
+            <Stack.Screen name="ShopSettings" component={ShopSettingsScreen} options={{ title: 'Shop Settings' }} />
+            <Stack.Screen name="Profile" component={ProfileScreen} options={{ title: 'Shop Profile' }} />
+          </>
+        )}
+      </Stack.Navigator>
+    </NavigationContainer>
+  );
+}
