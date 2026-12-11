@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "android": {
-      "package": "com.itfosters.meditation",
+      "package": "com.itfosters.points",
       "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#1E3A8A"
