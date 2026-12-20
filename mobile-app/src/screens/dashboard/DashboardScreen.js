@@ -1,12 +1,20 @@
-import React, { useCallback, useState } from 'react';
-import { View, Text, Image, ScrollView, RefreshControl, StyleSheet } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { View, Text, Image, ScrollView, RefreshControl, StyleSheet, TouchableOpacity } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import apiClient, { getApiErrorMessage } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { ErrorBanner, PrimaryButton, SecondaryButton, StatCard } from '../../components/UI';
-import { FadeSlideIn, ScalePressable } from '../../components/AnimatedUI';
+import { CelebrationPop, FadeSlideIn, ScalePressable } from '../../components/AnimatedUI';
 import { COLORS } from '../../theme/colors';
 import { formatINR } from '../../utils/format';
+import {
+  clearCapturedPayment,
+  getPendingCapturedPayments,
+  isNativeListenerAvailable,
+  isNotificationPermissionGranted,
+  openNotificationAccessSettings,
+  subscribeToCapturedPayments,
+} from '../../services/upiNotificationService';
 
 const HERO_IMG = require('../../../assets/images/shop-hero.jpg');
 
@@ -15,6 +23,9 @@ export default function DashboardScreen({ navigation }) {
   const [summary, setSummary] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const [listenerAvailable] = useState(() => isNativeListenerAvailable());
+  const [listenerGranted, setListenerGranted] = useState(true);
+  const [capturedPayments, setCapturedPayments] = useState([]);
 
   const loadSummary = useCallback(async () => {
     try {
@@ -26,16 +37,38 @@ export default function DashboardScreen({ navigation }) {
     }
   }, []);
 
+  const loadCapturedPayments = useCallback(async () => {
+    if (!isNativeListenerAvailable()) return;
+    const [granted, pending] = await Promise.all([
+      isNotificationPermissionGranted(),
+      getPendingCapturedPayments(),
+    ]);
+    setListenerGranted(granted);
+    setCapturedPayments(pending);
+  }, []);
+
+  useEffect(() => {
+    return subscribeToCapturedPayments((payment) => {
+      setCapturedPayments((prev) => [payment, ...prev.filter((p) => p.id !== payment.id)].slice(0, 25));
+    });
+  }, []);
+
   useFocusEffect(
     useCallback(() => {
       loadSummary();
-    }, [loadSummary])
+      loadCapturedPayments();
+    }, [loadSummary, loadCapturedPayments])
   );
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await loadSummary();
+    await Promise.all([loadSummary(), loadCapturedPayments()]);
     setRefreshing(false);
+  };
+
+  const handleDismissPayment = async (id) => {
+    await clearCapturedPayment(id);
+    setCapturedPayments((prev) => prev.filter((p) => p.id !== id));
   };
 
   return (
@@ -59,6 +92,61 @@ export default function DashboardScreen({ navigation }) {
       </FadeSlideIn>
 
       <ErrorBanner message={error} />
+
+      {/* Auto-Capture Permission Prompt */}
+      {listenerAvailable && !listenerGranted ? (
+        <View style={styles.autoBanner}>
+          <View style={{ flex: 1, paddingRight: 10 }}>
+            <Text style={styles.autoBannerTitle}>Auto-Capture QR Payments</Text>
+            <Text style={styles.autoBannerSub}>
+              Allow notification access to auto-read PhonePe, GPay & Paytm payments.
+            </Text>
+          </View>
+          <TouchableOpacity style={styles.enableBtn} onPress={openNotificationAccessSettings}>
+            <Text style={styles.enableBtnText}>Enable</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
+
+      {/* Captured Pending UPI Payments */}
+      {capturedPayments.length > 0 ? (
+        <CelebrationPop>
+          <View style={styles.capturedSection}>
+            <Text style={styles.capturedHeader}>
+              Captured QR Payments ({capturedPayments.length})
+            </Text>
+            {capturedPayments.slice(0, 3).map((p) => (
+              <View key={p.id} style={styles.capturedCard}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.capturedAmount}>{formatINR(p.amount)}</Text>
+                  <Text style={styles.capturedMeta}>
+                    {p.payerName ? `${p.payerName} • ` : ''}{p.app}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  style={styles.creditBtn}
+                  onPress={() =>
+                    navigation.navigate('AddTransaction', {
+                      prefillAmount: p.amount,
+                      prefillName: p.payerName || '',
+                      prefillNotes: `UPI Auto-Capture (${p.app})`,
+                      capturedPaymentId: p.id,
+                    })
+                  }
+                >
+                  <Text style={styles.creditBtnText}>Credit</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.dismissBtn}
+                  onPress={() => handleDismissPayment(p.id)}
+                >
+                  <Text style={styles.dismissBtnText}>✕</Text>
+                </TouchableOpacity>
+              </View>
+            ))}
+          </View>
+        </CelebrationPop>
+      ) : null}
 
       {/* Two Prominent Quick Actions */}
       <FadeSlideIn delay={80} distance={14} style={styles.actionsRow}>
@@ -177,4 +265,52 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   navChipText: { fontSize: 14, fontWeight: '700', color: COLORS.primary },
+  autoBanner: {
+    backgroundColor: COLORS.primarySoft,
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: COLORS.primaryLight,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  autoBannerTitle: { fontSize: 14, fontWeight: '800', color: COLORS.primary },
+  autoBannerSub: { fontSize: 12, color: COLORS.textMuted, marginTop: 2 },
+  enableBtn: {
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+  enableBtnText: { color: '#FFFFFF', fontWeight: '800', fontSize: 13 },
+  capturedSection: {
+    backgroundColor: COLORS.secondaryLight,
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: COLORS.secondaryBright,
+  },
+  capturedHeader: { fontSize: 14, fontWeight: '800', color: COLORS.warning, marginBottom: 10 },
+  capturedCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  capturedAmount: { fontSize: 18, fontWeight: '900', color: COLORS.success },
+  capturedMeta: { fontSize: 12, color: COLORS.textMuted, marginTop: 2 },
+  creditBtn: {
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 10,
+    marginRight: 8,
+  },
+  creditBtnText: { color: '#FFFFFF', fontWeight: '800', fontSize: 13 },
+  dismissBtn: { padding: 8 },
+  dismissBtnText: { color: COLORS.textMuted, fontWeight: '800', fontSize: 15 },
 });

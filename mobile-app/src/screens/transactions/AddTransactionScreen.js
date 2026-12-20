@@ -14,20 +14,25 @@ import { AppInput, ErrorBanner, PrimaryButton, SecondaryButton } from '../../com
 import { CelebrationPop, FadeSlideIn } from '../../components/AnimatedUI';
 import { COLORS } from '../../theme/colors';
 import { formatINR, generateIdempotencyKey } from '../../utils/format';
+import { clearCapturedPayment } from '../../services/upiNotificationService';
 
 const GIFT_IMG = require('../../../assets/images/reward-gift.jpg');
 
 export default function AddTransactionScreen({ route, navigation }) {
   const preselected = route.params?.customer || null;
+  const prefillAmount = route.params?.prefillAmount ? String(route.params.prefillAmount) : '';
+  const prefillName = route.params?.prefillName || '';
+  const prefillNotes = route.params?.prefillNotes || '';
+  const capturedPaymentId = route.params?.capturedPaymentId || null;
 
   const [mobileNumber, setMobileNumber] = useState(preselected?.mobile_number || '');
-  const [customerName, setCustomerName] = useState(preselected?.customer_name || '');
+  const [customerName, setCustomerName] = useState(preselected?.customer_name || prefillName);
   const [selectedCustomerId, setSelectedCustomerId] = useState(preselected?.id || null);
   const [suggestions, setSuggestions] = useState([]);
 
-  const [purchaseAmount, setPurchaseAmount] = useState('');
+  const [purchaseAmount, setPurchaseAmount] = useState(prefillAmount);
   const [loyaltyPercentage, setLoyaltyPercentage] = useState('5.00');
-  const [notes, setNotes] = useState('');
+  const [notes, setNotes] = useState(prefillNotes);
   const [idempotencyKey, setIdempotencyKey] = useState(() => generateIdempotencyKey('tx'));
 
   const [loading, setLoading] = useState(false);
@@ -46,8 +51,9 @@ export default function AddTransactionScreen({ route, navigation }) {
   }, []);
 
   useEffect(() => {
-    const q = mobileNumber.trim();
-    if (selectedCustomerId || q.length < 3) {
+    const q = (mobileNumber.trim().length >= 3 ? mobileNumber.trim() : '') ||
+      (!selectedCustomerId && prefillName.trim().length >= 2 ? prefillName.trim() : '');
+    if (selectedCustomerId || !q) {
       setSuggestions([]);
       return;
     }
@@ -60,7 +66,7 @@ export default function AddTransactionScreen({ route, navigation }) {
       }
     }, 220);
     return () => clearTimeout(timer);
-  }, [mobileNumber, selectedCustomerId]);
+  }, [mobileNumber, prefillName, selectedCustomerId]);
 
   const handleSelectCustomer = (c) => {
     setSelectedCustomerId(c.id);
@@ -108,6 +114,9 @@ export default function AddTransactionScreen({ route, navigation }) {
       };
       const res = await apiClient.post('/transactions', payload);
       setSuccessData(res.data.data);
+      if (capturedPaymentId) {
+        await clearCapturedPayment(capturedPaymentId);
+      }
       setPurchaseAmount('');
       setNotes('');
       setIdempotencyKey(generateIdempotencyKey('tx'));
