@@ -82,6 +82,7 @@ export default function ProfileScreen() {
       </View>
 
       <SecondaryButton title="Logout" onPress={logout} />
+      <Text style={styles.supportText}>Support: itfosters@gmaill.com</Text>
       <View style={{ height: 32 }} />
     </ScrollView>
   );
@@ -97,4 +98,5 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 17, fontWeight: '800', color: COLORS.primary, marginBottom: 12 },
   successBox: { backgroundColor: COLORS.successBg, padding: 10, borderRadius: 10, marginBottom: 12 },
   successText: { color: COLORS.success, fontWeight: '700' },
+  supportText: { textAlign: 'center', color: COLORS.textMuted, fontSize: 13, marginTop: 16 },
 });

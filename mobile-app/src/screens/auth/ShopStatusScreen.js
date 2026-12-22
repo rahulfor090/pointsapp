@@ -26,7 +26,7 @@ export default function ShopStatusScreen() {
         <Text style={styles.message}>
           {status === 'PENDING'
             ? 'Your shop registration is under review by Prince Points Super Admin. Once approved, you can add customers, record transactions, and redeem rewards.'
-            : `Your shop account is currently ${status}. Please contact Prince Points support for assistance.`}
+            : `Your shop account is currently ${status}. Please contact Prince Points support at itfosters@gmaill.com for assistance.`}
         </Text>
         <PrimaryButton title="Check Verification Status" onPress={handleRefresh} loading={refreshing} />
         <View style={{ height: 12 }} />

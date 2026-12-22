@@ -182,7 +182,7 @@ export default function OtpLoginScreen() {
                 onPress={() =>
                   Alert.alert(
                     'Forgot Security PIN?',
-                    'Please contact Prince Points Admin / Support with your registered mobile number and shop name. The Admin will reset your PIN immediately.'
+                    'Please email itfosters@gmaill.com with your registered mobile number and shop name. Prince Points Support will reset your PIN.'
                   )
                 }
               >
