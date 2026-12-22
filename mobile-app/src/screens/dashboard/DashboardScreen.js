@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, Image, ScrollView, RefreshControl, StyleSheet, TouchableOpacity } from 'react-native';
+import { AppState, View, Text, Image, ScrollView, RefreshControl, StyleSheet, TouchableOpacity } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import apiClient, { getApiErrorMessage } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
@@ -10,9 +10,9 @@ import { formatINR } from '../../utils/format';
 import {
   clearCapturedPayment,
   getPendingCapturedPayments,
+  isBatteryOptimizationIgnored,
   isNativeListenerAvailable,
   isNotificationPermissionGranted,
-  openNotificationAccessSettings,
   subscribeToCapturedPayments,
 } from '../../services/upiNotificationService';
 
@@ -25,6 +25,7 @@ export default function DashboardScreen({ navigation }) {
   const [error, setError] = useState('');
   const [listenerAvailable] = useState(() => isNativeListenerAvailable());
   const [listenerGranted, setListenerGranted] = useState(true);
+  const [batteryIgnored, setBatteryIgnored] = useState(true);
   const [capturedPayments, setCapturedPayments] = useState([]);
 
   const loadSummary = useCallback(async () => {
@@ -39,19 +40,30 @@ export default function DashboardScreen({ navigation }) {
 
   const loadCapturedPayments = useCallback(async () => {
     if (!isNativeListenerAvailable()) return;
-    const [granted, pending] = await Promise.all([
+    const [granted, batteryOk, pending] = await Promise.all([
       isNotificationPermissionGranted(),
+      isBatteryOptimizationIgnored(),
       getPendingCapturedPayments(),
     ]);
     setListenerGranted(granted);
+    setBatteryIgnored(batteryOk);
     setCapturedPayments(pending);
   }, []);
 
   useEffect(() => {
-    return subscribeToCapturedPayments((payment) => {
+    const unsubEvents = subscribeToCapturedPayments((payment) => {
       setCapturedPayments((prev) => [payment, ...prev.filter((p) => p.id !== payment.id)].slice(0, 25));
     });
-  }, []);
+    const appStateSub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        loadCapturedPayments();
+      }
+    });
+    return () => {
+      unsubEvents();
+      appStateSub.remove();
+    };
+  }, [loadCapturedPayments]);
 
   useFocusEffect(
     useCallback(() => {
@@ -93,59 +105,124 @@ export default function DashboardScreen({ navigation }) {
 
       <ErrorBanner message={error} />
 
-      {/* Auto-Capture Permission Prompt */}
+      {/* Liveness Red Bar if OS killed or disabled Notification Listener */}
       {listenerAvailable && !listenerGranted ? (
-        <View style={styles.autoBanner}>
+        <TouchableOpacity
+          style={styles.redAlertBar}
+          onPress={() => navigation.navigate('AutoCaptureSetup')}
+        >
           <View style={{ flex: 1, paddingRight: 10 }}>
-            <Text style={styles.autoBannerTitle}>Auto-Capture QR Payments</Text>
-            <Text style={styles.autoBannerSub}>
-              Allow notification access to auto-read PhonePe, GPay & Paytm payments.
+            <Text style={styles.redAlertTitle}>QR Auto-Capture Stopped</Text>
+            <Text style={styles.redAlertSub}>
+              Notification access is off. Tap here to re-enable QR payment capture.
             </Text>
           </View>
-          <TouchableOpacity style={styles.enableBtn} onPress={openNotificationAccessSettings}>
-            <Text style={styles.enableBtnText}>Enable</Text>
-          </TouchableOpacity>
-        </View>
+          <Text style={styles.redAlertAction}>Fix →</Text>
+        </TouchableOpacity>
+      ) : listenerAvailable && !batteryIgnored ? (
+        <TouchableOpacity
+          style={styles.autoBanner}
+          onPress={() => navigation.navigate('AutoCaptureSetup')}
+        >
+          <View style={{ flex: 1, paddingRight: 10 }}>
+            <Text style={styles.autoBannerTitle}>Battery Saver May Stop QR Capture</Text>
+            <Text style={styles.autoBannerSub}>
+              Tap to disable battery optimization & enable Autostart for your phone.
+            </Text>
+          </View>
+          <Text style={styles.enableBtnTextLink}>Setup →</Text>
+        </TouchableOpacity>
       ) : null}
 
-      {/* Captured Pending UPI Payments */}
-      {capturedPayments.length > 0 ? (
+      {/* Ready-to-Credit & Unclear-Amount Captured QR Payments */}
+      {capturedPayments.filter((p) => p.status !== 'NEEDS_REVIEW').length > 0 ? (
         <CelebrationPop>
           <View style={styles.capturedSection}>
             <Text style={styles.capturedHeader}>
-              Captured QR Payments ({capturedPayments.length})
+              Captured QR Payments ({capturedPayments.filter((p) => p.status !== 'NEEDS_REVIEW').length})
             </Text>
-            {capturedPayments.slice(0, 3).map((p) => (
+            {capturedPayments
+              .filter((p) => p.status !== 'NEEDS_REVIEW')
+              .slice(0, 5)
+              .map((p) => {
+                const isUnclear = p.status === 'UNCLEAR_AMOUNT' || !p.amount;
+                return (
+                  <View key={p.id} style={styles.capturedCard}>
+                    <View style={{ flex: 1, paddingRight: 8 }}>
+                      {isUnclear ? (
+                        <>
+                          <Text style={styles.unclearTitle}>
+                            Payment detected from {p.app}
+                          </Text>
+                          <Text style={styles.capturedMeta}>
+                            Amount unclear — enter manually
+                          </Text>
+                        </>
+                      ) : (
+                        <>
+                          <Text style={styles.capturedAmount}>{formatINR(p.amount)}</Text>
+                          <Text style={styles.capturedMeta}>
+                            {p.payerName ? `${p.payerName} • ` : ''}{p.app}
+                          </Text>
+                        </>
+                      )}
+                    </View>
+                    <TouchableOpacity
+                      style={styles.creditBtn}
+                      onPress={() =>
+                        navigation.navigate('AddTransaction', {
+                          prefillAmount: isUnclear ? '' : p.amount,
+                          prefillName: p.payerName || '',
+                          prefillNotes: `UPI Auto-Capture (${p.app})`,
+                          capturedPaymentId: p.id,
+                        })
+                      }
+                    >
+                      <Text style={styles.creditBtnText}>
+                        {isUnclear ? 'Enter' : 'Credit'}
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.dismissBtn}
+                      onPress={() => handleDismissPayment(p.id)}
+                    >
+                      <Text style={styles.dismissBtnText}>✕</Text>
+                    </TouchableOpacity>
+                  </View>
+                );
+              })}
+          </View>
+        </CelebrationPop>
+      ) : null}
+
+      {/* Separate Needs-Your-Review List (Refunds / Failed / Reversed — NEVER 1-tap Credit) */}
+      {capturedPayments.filter((p) => p.status === 'NEEDS_REVIEW').length > 0 ? (
+        <View style={styles.reviewSection}>
+          <Text style={styles.reviewHeader}>
+            Needs Your Review — Refund / Failed ({capturedPayments.filter((p) => p.status === 'NEEDS_REVIEW').length})
+          </Text>
+          {capturedPayments
+            .filter((p) => p.status === 'NEEDS_REVIEW')
+            .slice(0, 3)
+            .map((p) => (
               <View key={p.id} style={styles.capturedCard}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.capturedAmount}>{formatINR(p.amount)}</Text>
-                  <Text style={styles.capturedMeta}>
-                    {p.payerName ? `${p.payerName} • ` : ''}{p.app}
+                <View style={{ flex: 1, paddingRight: 8 }}>
+                  <Text style={styles.reviewTitle}>
+                    {p.app} {p.amount ? `• ${formatINR(p.amount)}` : ''}
+                  </Text>
+                  <Text style={styles.capturedMeta} numberOfLines={2}>
+                    {p.rawText}
                   </Text>
                 </View>
-                <TouchableOpacity
-                  style={styles.creditBtn}
-                  onPress={() =>
-                    navigation.navigate('AddTransaction', {
-                      prefillAmount: p.amount,
-                      prefillName: p.payerName || '',
-                      prefillNotes: `UPI Auto-Capture (${p.app})`,
-                      capturedPaymentId: p.id,
-                    })
-                  }
-                >
-                  <Text style={styles.creditBtnText}>Credit</Text>
-                </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.dismissBtn}
                   onPress={() => handleDismissPayment(p.id)}
                 >
-                  <Text style={styles.dismissBtnText}>✕</Text>
+                  <Text style={styles.dismissBtnText}>Dismiss</Text>
                 </TouchableOpacity>
               </View>
             ))}
-          </View>
-        </CelebrationPop>
+        </View>
       ) : null}
 
       {/* Two Prominent Quick Actions */}
@@ -284,6 +361,29 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   enableBtnText: { color: '#FFFFFF', fontWeight: '800', fontSize: 13 },
+  enableBtnTextLink: { color: COLORS.primary, fontWeight: '800', fontSize: 13 },
+  redAlertBar: {
+    backgroundColor: COLORS.error,
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  redAlertTitle: { fontSize: 14, fontWeight: '800', color: '#FFFFFF' },
+  redAlertSub: { fontSize: 12, color: '#FEE2E2', marginTop: 2 },
+  redAlertAction: { color: '#FFFFFF', fontWeight: '900', fontSize: 14 },
+  unclearTitle: { fontSize: 14, fontWeight: '800', color: COLORS.primary },
+  reviewSection: {
+    backgroundColor: COLORS.errorBg,
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#FCA5A5',
+  },
+  reviewHeader: { fontSize: 13, fontWeight: '800', color: COLORS.error, marginBottom: 10 },
+  reviewTitle: { fontSize: 14, fontWeight: '800', color: COLORS.error },
   capturedSection: {
     backgroundColor: COLORS.secondaryLight,
     borderRadius: 16,

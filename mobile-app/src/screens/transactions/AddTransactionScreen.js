@@ -33,7 +33,9 @@ export default function AddTransactionScreen({ route, navigation }) {
   const [purchaseAmount, setPurchaseAmount] = useState(prefillAmount);
   const [loyaltyPercentage, setLoyaltyPercentage] = useState('5.00');
   const [notes, setNotes] = useState(prefillNotes);
-  const [idempotencyKey, setIdempotencyKey] = useState(() => generateIdempotencyKey('tx'));
+  const [idempotencyKey, setIdempotencyKey] = useState(() =>
+    capturedPaymentId ? `upi-${capturedPaymentId}` : generateIdempotencyKey('tx')
+  );
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -165,18 +167,31 @@ export default function AddTransactionScreen({ route, navigation }) {
 
           {suggestions.length > 0 ? (
             <View style={styles.suggestionBox}>
-              {suggestions.map((c) => (
-                <TouchableOpacity
-                  key={c.id}
-                  style={styles.suggestionItem}
-                  onPress={() => handleSelectCustomer(c)}
-                >
-                  <Text style={styles.suggestionMobile}>{c.mobile_number}</Text>
-                  <Text style={styles.suggestionName}>
-                    {c.customer_name || 'Unnamed'} • Bal: {formatINR(c.available_balance)}
-                  </Text>
-                </TouchableOpacity>
-              ))}
+              {!mobileNumber.trim() && prefillName ? (
+                <Text style={styles.matchPrompt}>
+                  Possible match for "{prefillName}" — tap to confirm:
+                </Text>
+              ) : null}
+              {suggestions.map((c) => {
+                const isNameMatchOnly = !mobileNumber.trim() && prefillName;
+                const displayMobile = isNameMatchOnly
+                  ? `••••••${String(c.mobile_number).slice(-4)}`
+                  : c.mobile_number;
+                return (
+                  <TouchableOpacity
+                    key={c.id}
+                    style={styles.suggestionItem}
+                    onPress={() => handleSelectCustomer(c)}
+                  >
+                    <Text style={styles.suggestionMobile}>
+                      {c.customer_name || 'Customer'} • {displayMobile}
+                    </Text>
+                    <Text style={styles.suggestionName}>
+                      Bal: {formatINR(c.available_balance)} • Tap to confirm
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
           ) : null}
 
@@ -250,6 +265,14 @@ const styles = StyleSheet.create({
   },
   suggestionMobile: { fontSize: 16, fontWeight: '700', color: COLORS.primary },
   suggestionName: { fontSize: 13, color: COLORS.textMuted, marginTop: 2 },
+  matchPrompt: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.primary,
+    paddingHorizontal: 12,
+    paddingTop: 10,
+    paddingBottom: 4,
+  },
   previewCard: {
     backgroundColor: COLORS.secondaryLight,
     borderRadius: 14,

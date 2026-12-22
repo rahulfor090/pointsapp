@@ -2,6 +2,8 @@ import { DeviceEventEmitter, NativeModules, Platform } from 'react-native';
 
 const { UpiListenerModule } = NativeModules;
 
+export const CAPTURE_TTL_MS = 18 * 60 * 60 * 1000; // 18 hours
+
 export function isNativeListenerAvailable() {
   return Platform.OS === 'android' && Boolean(UpiListenerModule);
 }
@@ -12,6 +14,33 @@ export async function isNotificationPermissionGranted() {
     return await UpiListenerModule.isPermissionGranted();
   } catch {
     return false;
+  }
+}
+
+export async function isBatteryOptimizationIgnored() {
+  if (!isNativeListenerAvailable()) return true;
+  try {
+    return await UpiListenerModule.isBatteryOptimizationIgnored();
+  } catch {
+    return true;
+  }
+}
+
+export function requestIgnoreBatteryOptimizations() {
+  if (!isNativeListenerAvailable()) return;
+  try {
+    UpiListenerModule.requestIgnoreBatteryOptimizations();
+  } catch {
+    // ignore
+  }
+}
+
+export async function getDeviceManufacturer() {
+  if (!isNativeListenerAvailable()) return 'Android';
+  try {
+    return await UpiListenerModule.getDeviceManufacturer();
+  } catch {
+    return 'Android';
   }
 }
 
@@ -28,7 +57,9 @@ export async function getPendingCapturedPayments() {
   if (!isNativeListenerAvailable()) return [];
   try {
     const list = await UpiListenerModule.getPendingPayments();
-    return Array.isArray(list) ? list : [];
+    if (!Array.isArray(list)) return [];
+    const now = Date.now();
+    return list.filter((item) => !item.capturedAt || now - item.capturedAt <= CAPTURE_TTL_MS);
   } catch {
     return [];
   }

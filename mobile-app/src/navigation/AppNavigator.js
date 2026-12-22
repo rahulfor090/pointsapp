@@ -19,6 +19,7 @@ import RedeemPointsScreen from '../screens/redemptions/RedeemPointsScreen';
 import ReportsScreen from '../screens/reports/ReportsScreen';
 import ShopSettingsScreen from '../screens/settings/ShopSettingsScreen';
 import ProfileScreen from '../screens/settings/ProfileScreen';
+import AutoCaptureSetupScreen from '../screens/settings/AutoCaptureSetupScreen';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -94,6 +95,7 @@ export default function AppNavigator() {
             <Stack.Screen name="Reports" component={ReportsScreen} options={{ title: 'Reports' }} />
             <Stack.Screen name="ShopSettings" component={ShopSettingsScreen} options={{ title: 'Shop Settings' }} />
             <Stack.Screen name="Profile" component={ProfileScreen} options={{ title: 'Shop Profile' }} />
+            <Stack.Screen name="AutoCaptureSetup" component={AutoCaptureSetupScreen} options={{ title: 'QR Auto-Capture Setup' }} />
           </>
         )}
       </Stack.Navigator>

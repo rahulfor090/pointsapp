@@ -24,6 +24,10 @@ class PaymentNotificationService : NotificationListenerService() {
   companion object {
     const val PREFS_NAME = "pp_upi_listener_prefs"
     const val KEY_PENDING = "pending_payments"
+    const val KEY_CONSUMED = "consumed_dedupe_keys"
+
+    const val DEDUPE_WINDOW_MS = 90_000L          // 90 seconds
+    const val CAPTURE_TTL_MS = 18L * 60 * 60 * 1000 // 18 hours
 
     private val SUPPORTED_PACKAGES = mapOf(
       "com.phonepe.app" to "PhonePe",
@@ -37,9 +41,34 @@ class PaymentNotificationService : NotificationListenerService() {
       "in.amazon.mShop.android.shopping" to "Amazon Pay"
     )
 
+    // Blocklist checked BEFORE amount/received parsing
+    private val BLOCKLIST_KEYWORDS = listOf(
+      "refund", "refunded", "reversed", "reversal",
+      "failed", "failure", "declined", "unsuccessful",
+      "returned", "cancelled", "canceled",
+      "debited", "paid to", "sent to"
+    )
+
     private val RECEIVED_KEYWORDS = listOf("received", "paid you", "credited", "sent you")
     private val AMOUNT_PATTERN = Pattern.compile("(?:₹|Rs\\\\.?|INR)\\\\s*([0-9,]+(?:\\\\.[0-9]{1,2})?)", Pattern.CASE_INSENSITIVE)
     private val SENDER_PATTERN = Pattern.compile("(?:from|by)\\\\s+([A-Za-z0-9 ._-]{2,40})", Pattern.CASE_INSENSITIVE)
+
+    fun makeDedupeKey(app: String, amount: String, payerName: String): String {
+      val normPayer = payerName.trim().lowercase().replace(Regex("\\\\s+"), " ")
+      return "\${app.lowercase()}|\${amount}|\${normPayer}"
+    }
+
+    fun pruneExpired(arr: JSONArray, now: Long): JSONArray {
+      val out = JSONArray()
+      for (i in 0 until arr.length()) {
+        val obj = arr.optJSONObject(i) ?: continue
+        val capturedAt = obj.optLong("capturedAt", 0L)
+        if (now - capturedAt <= CAPTURE_TTL_MS) {
+          out.put(obj)
+        }
+      }
+      return out
+    }
   }
 
   override fun onNotificationPosted(sbn: StatusBarNotification?) {
@@ -52,44 +81,113 @@ class PaymentNotificationService : NotificationListenerService() {
     val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()?.trim() ?: ""
 
     val combined = listOf(title, text, bigText).filter { it.isNotEmpty() }.joinToString(" ")
-    if (combined.isEmpty()) return
+    val now = System.currentTimeMillis()
 
+    // 1. Blocklist check BEFORE parsing amount/credit
     val lower = combined.lowercase()
-    if (RECEIVED_KEYWORDS.none { lower.contains(it) }) return
+    if (BLOCKLIST_KEYWORDS.any { lower.contains(it) }) {
+      val amountMatcher = AMOUNT_PATTERN.matcher(combined)
+      val amt = if (amountMatcher.find()) {
+        amountMatcher.group(1)?.replace(",", "") ?: ""
+      } else ""
+      val reviewRecord = JSONObject().apply {
+        put("id", UUID.randomUUID().toString())
+        put("status", "NEEDS_REVIEW")
+        put("app", appLabel)
+        put("amount", amt)
+        put("payerName", "")
+        put("rawText", combined.take(240))
+        put("capturedAt", now)
+      }
+      savePendingPayment(applicationContext, reviewRecord, now)
+      UpiListenerModule.emitPaymentCaptured(reviewRecord)
+      return
+    }
 
+    // 2. Try parsing ₹ amount
     val amountMatcher = AMOUNT_PATTERN.matcher(combined)
-    if (!amountMatcher.find()) return
+    val hasReceivedKeyword = RECEIVED_KEYWORDS.any { lower.contains(it) }
+
+    if (!amountMatcher.find()) {
+      // Silent parse failure guard: surface notification if payment-like or hidden details
+      if (combined.isEmpty() || hasReceivedKeyword || lower.contains("payment") || lower.contains("notification")) {
+        val unclearRecord = JSONObject().apply {
+          put("id", UUID.randomUUID().toString())
+          put("status", "UNCLEAR_AMOUNT")
+          put("app", appLabel)
+          put("amount", "")
+          put("payerName", "")
+          put("rawText", if (combined.isEmpty()) "Notification details hidden" else combined.take(240))
+          put("capturedAt", now)
+        }
+        savePendingPayment(applicationContext, unclearRecord, now)
+        UpiListenerModule.emitPaymentCaptured(unclearRecord)
+      }
+      return
+    }
+
+    if (!hasReceivedKeyword) return
+
     val rawAmount = amountMatcher.group(1)?.replace(",", "") ?: return
     val amountVal = rawAmount.toDoubleOrNull() ?: return
     if (amountVal <= 0.0) return
 
+    val formattedAmount = String.format("%.2f", amountVal)
     var payerName = ""
     val senderMatcher = SENDER_PATTERN.matcher(combined)
     if (senderMatcher.find()) {
       payerName = senderMatcher.group(1)?.trim() ?: ""
     }
 
-    val record = JSONObject().apply {
-      put("id", UUID.randomUUID().toString())
-      put("app", appLabel)
-      put("amount", String.format("%.2f", amountVal))
-      put("payerName", payerName)
-      put("rawText", combined.take(240))
-      put("capturedAt", System.currentTimeMillis())
+    // 3. Dedupe on (app, amount, payerName) within 90s against pending & already-consumed captures
+    val dedupeKey = makeDedupeKey(appLabel, formattedAmount, payerName)
+    if (isDuplicateWithinWindow(applicationContext, dedupeKey, now)) {
+      return
     }
 
-    savePendingPayment(applicationContext, record)
+    val record = JSONObject().apply {
+      put("id", UUID.randomUUID().toString())
+      put("status", "READY")
+      put("dedupeKey", dedupeKey)
+      put("app", appLabel)
+      put("amount", formattedAmount)
+      put("payerName", payerName)
+      put("rawText", combined.take(240))
+      put("capturedAt", now)
+    }
+
+    savePendingPayment(applicationContext, record, now)
     UpiListenerModule.emitPaymentCaptured(record)
   }
 
-  private fun savePendingPayment(context: Context, record: JSONObject) {
+  private fun isDuplicateWithinWindow(context: Context, dedupeKey: String, now: Long): Boolean {
+    val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    // Check active pending items
+    val pendingRaw = prefs.getString(KEY_PENDING, "[]") ?: "[]"
+    val pendingArr = try { JSONArray(pendingRaw) } catch (_: Exception) { JSONArray() }
+    for (i in 0 until pendingArr.length()) {
+      val obj = pendingArr.optJSONObject(i) ?: continue
+      if (obj.optString("dedupeKey") == dedupeKey && (now - obj.optLong("capturedAt", 0L)) <= DEDUPE_WINDOW_MS) {
+        return true
+      }
+    }
+
+    // Check recently consumed items
+    val consumedRaw = prefs.getString(KEY_CONSUMED, "{}") ?: "{}"
+    val consumedObj = try { JSONObject(consumedRaw) } catch (_: Exception) { JSONObject() }
+    val consumedAt = consumedObj.optLong(dedupeKey, 0L)
+    return consumedAt > 0L && (now - consumedAt) <= DEDUPE_WINDOW_MS
+  }
+
+  private fun savePendingPayment(context: Context, record: JSONObject, now: Long) {
     val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     val existingRaw = prefs.getString(KEY_PENDING, "[]") ?: "[]"
-    val arr = try { JSONArray(existingRaw) } catch (_: Exception) { JSONArray() }
+    val rawArr = try { JSONArray(existingRaw) } catch (_: Exception) { JSONArray() }
+    val arr = pruneExpired(rawArr, now)
 
     val updated = JSONArray()
     updated.put(record)
-    // Keep most recent 25 captured payments
     val limit = minOf(arr.length(), 24)
     for (i in 0 until limit) {
       updated.put(arr.getJSONObject(i))
@@ -101,10 +199,13 @@ class PaymentNotificationService : NotificationListenerService() {
 
 const UPI_LISTENER_MODULE_KT = `package ${PACKAGE_NAME}
 
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
+import androidx.core.app.NotificationManagerCompat
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
@@ -126,6 +227,7 @@ class UpiListenerModule(private val reactContext: ReactApplicationContext) :
       if (!ctx.hasActiveReactInstance()) return
       val map = Arguments.createMap().apply {
         putString("id", record.optString("id"))
+        putString("status", record.optString("status", "READY"))
         putString("app", record.optString("app"))
         putString("amount", record.optString("amount"))
         putString("payerName", record.optString("payerName"))
@@ -147,15 +249,42 @@ class UpiListenerModule(private val reactContext: ReactApplicationContext) :
   @ReactMethod
   fun isPermissionGranted(promise: Promise) {
     try {
-      val flat = Settings.Secure.getString(
-        reactContext.contentResolver,
-        "enabled_notification_listeners"
-      ) ?: ""
-      val cn = ComponentName(reactContext, PaymentNotificationService::class.java).flattenToString()
-      promise.resolve(flat.contains(cn))
+      val enabledPackages = NotificationManagerCompat.getEnabledListenerPackages(reactContext)
+      promise.resolve(enabledPackages.contains(reactContext.packageName))
     } catch (e: Exception) {
       promise.resolve(false)
     }
+  }
+
+  @ReactMethod
+  fun isBatteryOptimizationIgnored(promise: Promise) {
+    try {
+      val pm = reactContext.getSystemService(Context.POWER_SERVICE) as PowerManager
+      promise.resolve(pm.isIgnoringBatteryOptimizations(reactContext.packageName))
+    } catch (e: Exception) {
+      promise.resolve(true)
+    }
+  }
+
+  @ReactMethod
+  fun requestIgnoreBatteryOptimizations() {
+    try {
+      val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+        data = Uri.parse("package:\${reactContext.packageName}")
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      }
+      reactContext.startActivity(intent)
+    } catch (_: Exception) {
+      val fallback = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      }
+      reactContext.startActivity(fallback)
+    }
+  }
+
+  @ReactMethod
+  fun getDeviceManufacturer(promise: Promise) {
+    promise.resolve(Build.MANUFACTURER ?: "Android")
   }
 
   @ReactMethod
@@ -174,12 +303,17 @@ class UpiListenerModule(private val reactContext: ReactApplicationContext) :
         Context.MODE_PRIVATE
       )
       val raw = prefs.getString(PaymentNotificationService.KEY_PENDING, "[]") ?: "[]"
-      val arr = JSONArray(raw)
+      val now = System.currentTimeMillis()
+      val arr = PaymentNotificationService.pruneExpired(JSONArray(raw), now)
+      // Persist pruned list so expired items never accumulate
+      prefs.edit().putString(PaymentNotificationService.KEY_PENDING, arr.toString()).apply()
+
       val result = Arguments.createArray()
       for (i in 0 until arr.length()) {
         val obj = arr.getJSONObject(i)
         val map = Arguments.createMap().apply {
           putString("id", obj.optString("id"))
+          putString("status", obj.optString("status", "READY"))
           putString("app", obj.optString("app"))
           putString("amount", obj.optString("amount"))
           putString("payerName", obj.optString("payerName"))
@@ -204,13 +338,38 @@ class UpiListenerModule(private val reactContext: ReactApplicationContext) :
       val raw = prefs.getString(PaymentNotificationService.KEY_PENDING, "[]") ?: "[]"
       val arr = JSONArray(raw)
       val updated = JSONArray()
+      var consumedDedupeKey = ""
+
       for (i in 0 until arr.length()) {
         val obj = arr.getJSONObject(i)
-        if (obj.optString("id") != id) {
+        if (obj.optString("id") == id) {
+          consumedDedupeKey = obj.optString("dedupeKey", "")
+        } else {
           updated.put(obj)
         }
       }
-      prefs.edit().putString(PaymentNotificationService.KEY_PENDING, updated.toString()).apply()
+
+      val editor = prefs.edit().putString(PaymentNotificationService.KEY_PENDING, updated.toString())
+
+      if (consumedDedupeKey.isNotEmpty()) {
+        val now = System.currentTimeMillis()
+        val consumedRaw = prefs.getString(PaymentNotificationService.KEY_CONSUMED, "{}") ?: "{}"
+        val consumedObj = try { JSONObject(consumedRaw) } catch (_: Exception) { JSONObject() }
+        // Prune stale consumed keys
+        val cleaned = JSONObject()
+        val keys = consumedObj.keys()
+        while (keys.hasNext()) {
+          val k = keys.next()
+          val ts = consumedObj.optLong(k, 0L)
+          if (now - ts <= PaymentNotificationService.DEDUPE_WINDOW_MS) {
+            cleaned.put(k, ts)
+          }
+        }
+        cleaned.put(consumedDedupeKey, now)
+        editor.putString(PaymentNotificationService.KEY_CONSUMED, cleaned.toString())
+      }
+
+      editor.apply()
       promise.resolve(true)
     } catch (e: Exception) {
       promise.resolve(false)
@@ -236,9 +395,16 @@ class UpiListenerPackage : ReactPackage {
 `;
 
 function withPaymentNotificationListener(config) {
-  // 1. Register NotificationListenerService in AndroidManifest.xml
+  // 1. Register NotificationListenerService + REQUEST_IGNORE_BATTERY_OPTIMIZATIONS in AndroidManifest.xml
   config = withAndroidManifest(config, (cfg) => {
-    const app = cfg.modResults.manifest.application?.[0];
+    const manifest = cfg.modResults.manifest;
+    manifest['uses-permission'] = manifest['uses-permission'] || [];
+    const batteryPerm = 'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS';
+    if (!manifest['uses-permission'].some((p) => p.$?.['android:name'] === batteryPerm)) {
+      manifest['uses-permission'].push({ $: { 'android:name': batteryPerm } });
+    }
+
+    const app = manifest.application?.[0];
     if (!app) return cfg;
 
     app.service = app.service || [];
