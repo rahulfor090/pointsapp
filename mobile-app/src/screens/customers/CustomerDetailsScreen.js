@@ -57,7 +57,12 @@ export default function CustomerDetailsScreen({ route, navigation }) {
             />
             <SecondaryButton
               title="Redeem Points"
-              onPress={() => navigation.navigate('RedeemTab', { customer })}
+              onPress={() =>
+                navigation.navigate('MainTabs', {
+                  screen: 'RedeemTab',
+                  params: { customer },
+                })
+              }
               style={{ flex: 1, marginLeft: 8 }}
             />
           </View>

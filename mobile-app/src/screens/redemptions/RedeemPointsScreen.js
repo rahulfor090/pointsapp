@@ -41,6 +41,17 @@ export default function RedeemPointsScreen({ route }) {
   const [success, setSuccess] = useState(null);
 
   useEffect(() => {
+    const incoming = route.params?.customer;
+    if (incoming) {
+      setCustomer(incoming);
+      setQuery(incoming.mobile_number || '');
+      setResults([]);
+      setError('');
+      setSuccess(null);
+    }
+  }, [route.params?.customer]);
+
+  useEffect(() => {
     const q = query.trim();
     if (customer || q.length < 3) {
       setResults([]);
@@ -217,6 +228,7 @@ export default function RedeemPointsScreen({ route }) {
         <AppInput label="Description (Optional)" value={description} onChangeText={setDescription} placeholder="Benefit description" />
         <AppInput label="Notes (Optional)" value={notes} onChangeText={setNotes} placeholder="Optional notes" />
 
+        <ErrorBanner message={error} />
         <PrimaryButton title="Redeem Points" onPress={confirmAndRedeem} loading={loading} />
       </FadeSlideIn>
     </ScrollView>
