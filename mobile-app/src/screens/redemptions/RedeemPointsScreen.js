@@ -11,6 +11,7 @@ import {
 import apiClient, { getApiErrorMessage } from '../../api/client';
 import { AppInput, ErrorBanner, PrimaryButton } from '../../components/UI';
 import { CelebrationPop, FadeSlideIn } from '../../components/AnimatedUI';
+import ShareBalanceRow from '../../components/ShareBalanceRow';
 import { COLORS } from '../../theme/colors';
 import { formatINR, generateIdempotencyKey } from '../../utils/format';
 
@@ -158,6 +159,14 @@ export default function RedeemPointsScreen({ route }) {
             <Text style={styles.successTitle}>Redemption Confirmed!</Text>
             <Text>Ref: {success.redemption.redemption_ref}</Text>
             <Text style={styles.successBal}>New Balance: {formatINR(success.updatedBalance)}</Text>
+            <ShareBalanceRow
+              mobileNumber={success.redemption.mobile_number}
+              customerName={success.redemption.customer_name}
+              type="REDEEM"
+              points={success.redemption.redemption_amount}
+              availableBalance={success.updatedBalance}
+              reference={success.redemption.redemption_ref}
+            />
           </View>
         </CelebrationPop>
       ) : null}

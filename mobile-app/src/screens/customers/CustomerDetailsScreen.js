@@ -3,6 +3,7 @@ import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import apiClient, { getApiErrorMessage } from '../../api/client';
 import { ErrorBanner, PrimaryButton, SecondaryButton, StatCard } from '../../components/UI';
+import ShareBalanceRow from '../../components/ShareBalanceRow';
 import { COLORS } from '../../theme/colors';
 import { formatDateTime, formatINR } from '../../utils/format';
 
@@ -66,6 +67,14 @@ export default function CustomerDetailsScreen({ route, navigation }) {
               style={{ flex: 1, marginLeft: 8 }}
             />
           </View>
+
+          <ShareBalanceRow
+            mobileNumber={customer.mobile_number}
+            customerName={customer.customer_name}
+            type="BALANCE"
+            availableBalance={customer.available_balance}
+          />
+          <View style={{ height: 14 }} />
 
           <Text style={styles.sectionTitle}>Loyalty Ledger History</Text>
           {ledger.length === 0 ? (

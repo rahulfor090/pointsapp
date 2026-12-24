@@ -12,6 +12,7 @@ import {
 import apiClient, { getApiErrorMessage } from '../../api/client';
 import { AppInput, ErrorBanner, PrimaryButton, SecondaryButton } from '../../components/UI';
 import { CelebrationPop, FadeSlideIn } from '../../components/AnimatedUI';
+import ShareBalanceRow from '../../components/ShareBalanceRow';
 import { COLORS } from '../../theme/colors';
 import { formatINR, generateIdempotencyKey } from '../../utils/format';
 import { clearCapturedPayment } from '../../services/upiNotificationService';
@@ -150,6 +151,15 @@ export default function AddTransactionScreen({ route, navigation }) {
                 <Text style={styles.successBalance}>
                   Balance: {formatINR(successData.updatedBalance)}
                 </Text>
+                <ShareBalanceRow
+                  mobileNumber={successData.transaction.mobile_number}
+                  customerName={successData.transaction.customer_name}
+                  type="EARN"
+                  purchaseAmount={successData.transaction.purchase_amount}
+                  points={successData.transaction.points_earned}
+                  availableBalance={successData.updatedBalance}
+                  reference={successData.transaction.transaction_ref}
+                />
               </View>
             </View>
           </CelebrationPop>
