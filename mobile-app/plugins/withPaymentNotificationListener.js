@@ -31,6 +31,7 @@ class PaymentNotificationService : NotificationListenerService() {
 
     private val SUPPORTED_PACKAGES = mapOf(
       "com.phonepe.app" to "PhonePe",
+      "com.phonepe.app.merchant" to "PhonePe Business",
       "com.phonepe.app.business" to "PhonePe Business",
       "com.google.android.apps.nbu.paisa.user" to "Google Pay",
       "com.google.android.apps.nbu.paisa.merchant" to "GPay Business",
@@ -38,7 +39,24 @@ class PaymentNotificationService : NotificationListenerService() {
       "com.paytm.merchants" to "Paytm Business",
       "com.bharatpe.app" to "BharatPe",
       "in.org.npci.upiapp" to "BHIM",
-      "in.amazon.mShop.android.shopping" to "Amazon Pay"
+      "in.amazon.mShop.android.shopping" to "Amazon Pay",
+      "com.dreamplug.androidapp" to "CRED",
+      "com.naviapp" to "Navi",
+      "com.whatsapp" to "WhatsApp Pay",
+      "com.whatsapp.w4b" to "WhatsApp Business",
+      "com.google.android.apps.messaging" to "Bank SMS",
+      "com.samsung.android.messaging" to "Bank SMS",
+      "com.android.mms" to "Bank SMS",
+      "com.xiaomi.mms" to "Bank SMS",
+      "com.oneplus.mms" to "Bank SMS"
+    )
+
+    private val SMS_PACKAGES = setOf(
+      "com.google.android.apps.messaging",
+      "com.samsung.android.messaging",
+      "com.android.mms",
+      "com.xiaomi.mms",
+      "com.oneplus.mms"
     )
 
     // Blocklist checked BEFORE amount/received parsing
@@ -46,10 +64,14 @@ class PaymentNotificationService : NotificationListenerService() {
       "refund", "refunded", "reversed", "reversal",
       "failed", "failure", "declined", "unsuccessful",
       "returned", "cancelled", "canceled",
-      "debited", "paid to", "sent to"
+      "debited", "paid to", "sent to", "spent"
     )
 
-    private val RECEIVED_KEYWORDS = listOf("received", "paid you", "credited", "sent you")
+    private val RECEIVED_KEYWORDS = listOf(
+      "received", "paid you", "credited", "sent you",
+      "got ₹", "got rs", "paid ₹", "paid rs",
+      "payment of", "money received", "upi credit", "cr."
+    )
     private val AMOUNT_PATTERN = Pattern.compile("(?:₹|Rs\\\\.?|INR)\\\\s*([0-9,]+(?:\\\\.[0-9]{1,2})?)", Pattern.CASE_INSENSITIVE)
     private val SENDER_PATTERN = Pattern.compile("(?:from|by)\\\\s+([A-Za-z0-9 ._-]{2,40})", Pattern.CASE_INSENSITIVE)
 
@@ -79,13 +101,24 @@ class PaymentNotificationService : NotificationListenerService() {
     val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim() ?: ""
     val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim() ?: ""
     val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()?.trim() ?: ""
+    val subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()?.trim() ?: ""
+    val textLines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
+      ?.mapNotNull { it?.toString()?.trim() }
+      ?.filter { it.isNotEmpty() }
+      ?.joinToString(" ") ?: ""
 
-    val combined = listOf(title, text, bigText).filter { it.isNotEmpty() }.joinToString(" ")
+    val combined = listOf(title, text, bigText, subText, textLines)
+      .filter { it.isNotEmpty() }
+      .distinct()
+      .joinToString(" ")
     val now = System.currentTimeMillis()
+    val isSmsApp = SMS_PACKAGES.contains(sbn.packageName)
 
     // 1. Blocklist check BEFORE parsing amount/credit
     val lower = combined.lowercase()
     if (BLOCKLIST_KEYWORDS.any { lower.contains(it) }) {
+      // Ignore normal outgoing/debit SMS notifications to reduce noise
+      if (isSmsApp) return
       val amountMatcher = AMOUNT_PATTERN.matcher(combined)
       val amt = if (amountMatcher.find()) {
         amountMatcher.group(1)?.replace(",", "") ?: ""
@@ -109,6 +142,8 @@ class PaymentNotificationService : NotificationListenerService() {
     val hasReceivedKeyword = RECEIVED_KEYWORDS.any { lower.contains(it) }
 
     if (!amountMatcher.find()) {
+      // For SMS apps, do not surface non-payment chat messages
+      if (isSmsApp) return
       // Silent parse failure guard: surface notification if payment-like or hidden details
       if (combined.isEmpty() || hasReceivedKeyword || lower.contains("payment") || lower.contains("notification")) {
         val unclearRecord = JSONObject().apply {
@@ -370,6 +405,39 @@ class UpiListenerModule(private val reactContext: ReactApplicationContext) :
       }
 
       editor.apply()
+      promise.resolve(true)
+    } catch (e: Exception) {
+      promise.resolve(false)
+    }
+  }
+
+  @ReactMethod
+  fun simulateTestPayment(promise: Promise) {
+    try {
+      val now = System.currentTimeMillis()
+      val record = JSONObject().apply {
+        put("id", java.util.UUID.randomUUID().toString())
+        put("status", "READY")
+        put("dedupeKey", "test|\${now}")
+        put("app", "PhonePe Business")
+        put("amount", "250.00")
+        put("payerName", "Test Customer")
+        put("rawText", "Received ₹250.00 from Test Customer")
+        put("capturedAt", now)
+      }
+      val prefs = reactContext.getSharedPreferences(
+        PaymentNotificationService.PREFS_NAME,
+        Context.MODE_PRIVATE
+      )
+      val raw = prefs.getString(PaymentNotificationService.KEY_PENDING, "[]") ?: "[]"
+      val arr = try { JSONArray(raw) } catch (_: Exception) { JSONArray() }
+      val updated = JSONArray()
+      updated.put(record)
+      for (i in 0 until minOf(arr.length(), 24)) {
+        updated.put(arr.getJSONObject(i))
+      }
+      prefs.edit().putString(PaymentNotificationService.KEY_PENDING, updated.toString()).apply()
+      emitPaymentCaptured(record)
       promise.resolve(true)
     } catch (e: Exception) {
       promise.resolve(false)

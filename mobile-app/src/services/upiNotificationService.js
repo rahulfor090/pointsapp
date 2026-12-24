@@ -74,6 +74,15 @@ export async function clearCapturedPayment(id) {
   }
 }
 
+export async function simulateTestCapture() {
+  if (!isNativeListenerAvailable()) return false;
+  try {
+    return await UpiListenerModule.simulateTestPayment();
+  } catch {
+    return false;
+  }
+}
+
 export function subscribeToCapturedPayments(callback) {
   if (!isNativeListenerAvailable()) return () => {};
   const sub = DeviceEventEmitter.addListener('onUpiPaymentCaptured', callback);

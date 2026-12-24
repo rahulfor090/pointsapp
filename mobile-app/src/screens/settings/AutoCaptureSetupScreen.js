@@ -9,6 +9,7 @@ import {
   isNotificationPermissionGranted,
   openNotificationAccessSettings,
   requestIgnoreBatteryOptimizations,
+  simulateTestCapture,
 } from '../../services/upiNotificationService';
 
 const OEM_GUIDES = [
@@ -109,7 +110,18 @@ export default function AutoCaptureSetupScreen() {
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.title}>3. Phone Brand Autostart ({manufacturer})</Text>
+        <Text style={styles.title}>3. Test Quick-Add Popup</Text>
+        <Text style={styles.desc}>
+          Simulate a ₹250.00 PhonePe Business payment to verify the instant Quick-Add popup.
+        </Text>
+        <PrimaryButton
+          title="Test ₹250 Payment Popup"
+          onPress={simulateTestCapture}
+        />
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.title}>4. Phone Brand Autostart ({manufacturer})</Text>
         <Text style={styles.desc}>
           Indian phones aggressively stop background listeners unless Autostart is enabled:
         </Text>

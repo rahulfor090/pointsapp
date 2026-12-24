@@ -265,6 +265,7 @@ export default function DashboardScreen({ navigation }) {
             { label: 'Transactions', screen: 'TransactionsTab' },
             { label: 'Reports & CSV', screen: 'Reports' },
             { label: 'Shop Settings', screen: 'ShopSettings' },
+            { label: 'QR Auto-Capture', screen: 'AutoCaptureSetup' },
             { label: 'Shop Profile', screen: 'Profile' },
           ].map((item) => (
             <ScalePressable

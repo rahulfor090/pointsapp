@@ -1,12 +1,13 @@
 import React from 'react';
 import { ActivityIndicator, View } from 'react-native';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import { COLORS } from '../theme/colors';
+import UpiQuickAddModal from '../components/UpiQuickAddModal';
 
 import OtpLoginScreen from '../screens/auth/OtpLoginScreen';
 import RegistrationScreen from '../screens/auth/RegistrationScreen';
@@ -24,6 +25,7 @@ import AutoCaptureSetupScreen from '../screens/settings/AutoCaptureSetupScreen';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
+const navigationRef = createNavigationContainerRef();
 
 function VerifiedTabs() {
   const insets = useSafeAreaInsets();
@@ -77,8 +79,10 @@ export default function AppNavigator() {
     );
   }
 
+  const isVerifiedShop = isAuthenticated && shopProfile?.account_status === 'VERIFIED';
+
   return (
-    <NavigationContainer>
+    <NavigationContainer ref={navigationRef}>
       <Stack.Navigator
         screenOptions={{
           headerStyle: { backgroundColor: COLORS.primary },
@@ -103,6 +107,7 @@ export default function AppNavigator() {
           </>
         )}
       </Stack.Navigator>
+      {isVerifiedShop ? <UpiQuickAddModal navigationRef={navigationRef} /> : null}
     </NavigationContainer>
   );
 }
