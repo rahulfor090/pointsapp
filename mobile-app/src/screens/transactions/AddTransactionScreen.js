@@ -10,6 +10,7 @@ import {
   Platform,
 } from 'react-native';
 import apiClient, { getApiErrorMessage } from '../../api/client';
+import { useLanguage } from '../../context/LanguageContext';
 import { AppInput, ErrorBanner, PrimaryButton, SecondaryButton } from '../../components/UI';
 import { CelebrationPop, FadeSlideIn } from '../../components/AnimatedUI';
 import ShareBalanceRow from '../../components/ShareBalanceRow';
@@ -20,6 +21,7 @@ import { clearCapturedPayment } from '../../services/upiNotificationService';
 const GIFT_IMG = require('../../../assets/images/reward-gift.jpg');
 
 export default function AddTransactionScreen({ route, navigation }) {
+  const { t } = useLanguage();
   const preselected = route.params?.customer || null;
   const prefillAmount = route.params?.prefillAmount ? String(route.params.prefillAmount) : '';
   const prefillName = route.params?.prefillName || '';
@@ -143,7 +145,7 @@ export default function AddTransactionScreen({ route, navigation }) {
             <View style={styles.successBox}>
               <Image source={GIFT_IMG} style={styles.successImg} resizeMode="cover" />
               <View style={{ flex: 1 }}>
-                <Text style={styles.successTitle}>Transaction Saved!</Text>
+                <Text style={styles.successTitle}>{t('txSaved')}</Text>
                 <Text style={styles.successText}>Ref: {successData.transaction.transaction_ref}</Text>
                 <Text style={styles.successText}>
                   Earned: +{formatINR(successData.transaction.points_earned)}
@@ -167,10 +169,10 @@ export default function AddTransactionScreen({ route, navigation }) {
 
         <FadeSlideIn delay={40} distance={14} style={styles.formCard}>
           <AppInput
-            label="Customer Mobile Number *"
+            label={t('custMobileLabel')}
             value={mobileNumber}
             onChangeText={handleMobileChange}
-            placeholder="Type mobile number..."
+            placeholder={t('custMobilePlaceholder')}
             keyboardType="phone-pad"
             maxLength={10}
           />
@@ -197,7 +199,7 @@ export default function AddTransactionScreen({ route, navigation }) {
                       {c.customer_name || 'Customer'} • {displayMobile}
                     </Text>
                     <Text style={styles.suggestionName}>
-                      Bal: {formatINR(c.available_balance)} • Tap to confirm
+                      Bal: {formatINR(c.available_balance)} • {t('tapToConfirm')}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -206,7 +208,7 @@ export default function AddTransactionScreen({ route, navigation }) {
           ) : null}
 
           <AppInput
-            label="Customer Name (Auto-filled or Optional)"
+            label={t('custNameLabel')}
             value={customerName}
             onChangeText={setCustomerName}
             placeholder="e.g. Rahul"
@@ -214,7 +216,7 @@ export default function AddTransactionScreen({ route, navigation }) {
           />
 
           <AppInput
-            label="Purchase Amount (₹) *"
+            label={t('purchaseAmtLabel')}
             value={purchaseAmount}
             onChangeText={setPurchaseAmount}
             placeholder="e.g. 500"
@@ -222,7 +224,7 @@ export default function AddTransactionScreen({ route, navigation }) {
           />
 
           <AppInput
-            label="Loyalty Percentage (%)"
+            label={t('loyaltyPctLabel')}
             value={loyaltyPercentage}
             onChangeText={setLoyaltyPercentage}
             placeholder="5"
@@ -230,20 +232,20 @@ export default function AddTransactionScreen({ route, navigation }) {
           />
 
           <View style={styles.previewCard}>
-            <Text style={styles.previewLabel}>Estimated Reward Points</Text>
+            <Text style={styles.previewLabel}>{t('estRewards')}</Text>
             <Text style={styles.previewValue}>{formatINR(previewRewards)}</Text>
           </View>
 
           <AppInput
-            label="Notes / Bill Ref (Optional)"
+            label={t('notesLabel')}
             value={notes}
             onChangeText={setNotes}
             placeholder="Optional note"
           />
 
-          <PrimaryButton title="Save Transaction" onPress={handleSubmit} loading={loading} />
+          <PrimaryButton title={t('saveTxBtn')} onPress={handleSubmit} loading={loading} />
           <View style={{ height: 10 }} />
-          <SecondaryButton title="Back to Dashboard" onPress={() => navigation.goBack()} />
+          <SecondaryButton title={t('backToDashboard')} onPress={() => navigation.goBack()} />
         </FadeSlideIn>
       </ScrollView>
     </KeyboardAvoidingView>

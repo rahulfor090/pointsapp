@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, ScrollView, Switch, TouchableOpacity, StyleSheet } from 'react-native';
 import apiClient, { getApiErrorMessage } from '../../api/client';
+import { useLanguage } from '../../context/LanguageContext';
 import { AppInput, ErrorBanner, PrimaryButton } from '../../components/UI';
 import { COLORS } from '../../theme/colors';
 
 const ROUNDING_OPTIONS = ['HALF_UP', 'FLOOR', 'CEIL', 'NONE'];
 
 export default function ShopSettingsScreen() {
+  const { language, setLanguage, t } = useLanguage();
   const [defaultPct, setDefaultPct] = useState('5.00');
   const [roundingPolicy, setRoundingPolicy] = useState('HALF_UP');
   const [minTx, setMinTx] = useState('0.00');
@@ -49,7 +51,7 @@ export default function ShopSettingsScreen() {
         allowDiscountRedemption: allowDiscount,
         whatsappNotificationsEnabled: whatsappAlerts,
       });
-      setSavedMsg('Settings saved! New percentage applies to future transactions.');
+      setSavedMsg(t('settingsSavedMsg'));
     } catch (err) {
       setError(getApiErrorMessage(err));
     } finally {
@@ -66,14 +68,32 @@ export default function ShopSettingsScreen() {
         </View>
       ) : null}
 
+      <Text style={styles.label}>{t('appLanguage')}</Text>
+      <View style={styles.chipRow}>
+        {[
+          { code: 'en', label: 'English' },
+          { code: 'hi', label: 'हिन्दी (Hindi)' },
+        ].map((lang) => (
+          <TouchableOpacity
+            key={lang.code}
+            style={[styles.chip, language === lang.code && styles.chipActive]}
+            onPress={() => setLanguage(lang.code)}
+          >
+            <Text style={[styles.chipText, language === lang.code && styles.chipTextActive]}>
+              {lang.label}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
       <AppInput
-        label="Default Loyalty Percentage (%)"
+        label={t('defaultPctLabel')}
         value={defaultPct}
         onChangeText={setDefaultPct}
         keyboardType="decimal-pad"
       />
 
-      <Text style={styles.label}>Reward Rounding Policy</Text>
+      <Text style={styles.label}>{t('roundingPolicyLabel')}</Text>
       <View style={styles.chipRow}>
         {ROUNDING_OPTIONS.map((opt) => (
           <TouchableOpacity
@@ -89,24 +109,24 @@ export default function ShopSettingsScreen() {
       </View>
 
       <AppInput
-        label="Minimum Transaction Amount (₹)"
+        label={t('minTxLabel')}
         value={minTx}
         onChangeText={setMinTx}
         keyboardType="decimal-pad"
       />
       <AppInput
-        label="Minimum Redemption Amount (₹)"
+        label={t('minRedeemLabel')}
         value={minRedeem}
         onChangeText={setMinRedeem}
         keyboardType="decimal-pad"
       />
 
       <View style={styles.switchRow}>
-        <Text style={styles.switchLabel}>Allow Cash Discount Redemption</Text>
+        <Text style={styles.switchLabel}>{t('allowDiscountLabel')}</Text>
         <Switch value={allowDiscount} onValueChange={setAllowDiscount} />
       </View>
       <View style={styles.switchRow}>
-        <Text style={styles.switchLabel}>Allow Free Product Redemption</Text>
+        <Text style={styles.switchLabel}>{t('allowProductLabel')}</Text>
         <Switch value={allowProduct} onValueChange={setAllowProduct} />
       </View>
       <View style={styles.switchRow}>
@@ -114,7 +134,7 @@ export default function ShopSettingsScreen() {
         <Switch value={whatsappAlerts} onValueChange={setWhatsappAlerts} />
       </View>
 
-      <PrimaryButton title="Save Settings" onPress={handleSave} loading={loading} style={{ marginTop: 12 }} />
+      <PrimaryButton title={t('saveSettingsBtn')} onPress={handleSave} loading={loading} style={{ marginTop: 12 }} />
     </ScrollView>
   );
 }

@@ -9,10 +9,22 @@ export function buildPointsMessage({
   points = null,
   availableBalance,
   reference = '',
+  language = 'en',
 }) {
+  const isHi = language === 'hi';
   const greeting = customerName ? `Namaste ${customerName}!` : 'Namaste!';
 
   if (type === 'EARN') {
+    if (isHi) {
+      return (
+        `नमस्ते${customerName ? ` ${customerName}` : ''}!\n` +
+        `*${shopName}* से खरीदारी के लिए धन्यवाद।\n` +
+        `खरीदारी: ${formatINR(purchaseAmount)}\n` +
+        `मिले पॉइंट्स: +${formatINR(points)}\n` +
+        `*कुल उपलब्ध पॉइंट्स: ${formatINR(availableBalance)}*` +
+        (reference ? `\nRef: ${reference}` : '')
+      );
+    }
     return (
       `${greeting}\n` +
       `Thank you for shopping at *${shopName}*.\n` +
@@ -24,12 +36,29 @@ export function buildPointsMessage({
   }
 
   if (type === 'REDEEM') {
+    if (isHi) {
+      return (
+        `नमस्ते${customerName ? ` ${customerName}` : ''}!\n` +
+        `*${shopName}* पर पॉइंट्स रिडीम किए गए।\n` +
+        `रिडीम राशि: ${formatINR(points)}\n` +
+        `*शेष उपलब्ध पॉइंट्स: ${formatINR(availableBalance)}*` +
+        (reference ? `\nRef: ${reference}` : '')
+      );
+    }
     return (
       `${greeting}\n` +
       `Rewards redeemed at *${shopName}*.\n` +
       `Redeemed: ${formatINR(points)}\n` +
       `*Remaining Points Balance: ${formatINR(availableBalance)}*` +
       (reference ? `\nRef: ${reference}` : '')
+    );
+  }
+
+  if (isHi) {
+    return (
+      `नमस्ते${customerName ? ` ${customerName}` : ''}!\n` +
+      `*${shopName}* में आपका लॉयल्टी बैलेंस:\n` +
+      `*कुल उपलब्ध पॉइंट्स: ${formatINR(availableBalance)}*`
     );
   }
 

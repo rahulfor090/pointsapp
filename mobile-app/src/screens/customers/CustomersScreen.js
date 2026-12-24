@@ -2,11 +2,13 @@ import React, { useCallback, useState } from 'react';
 import { View, Text, FlatList, TouchableOpacity, StyleSheet, Modal } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import apiClient, { getApiErrorMessage } from '../../api/client';
+import { useLanguage } from '../../context/LanguageContext';
 import { AppInput, ErrorBanner, PrimaryButton, SecondaryButton } from '../../components/UI';
 import { COLORS } from '../../theme/colors';
 import { formatINR } from '../../utils/format';
 
 export default function CustomersScreen({ navigation }) {
+  const { t } = useLanguage();
   const [customers, setCustomers] = useState([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
@@ -72,11 +74,11 @@ export default function CustomersScreen({ navigation }) {
             setSearch(val);
             loadCustomers(val);
           }}
-          placeholder="Search by mobile or name..."
+          placeholder={t('searchMobileOrName')}
           style={{ flex: 1, marginBottom: 0, marginRight: 10 }}
         />
         <PrimaryButton
-          title="+ Add"
+          title={t('addShortBtn')}
           onPress={() => setModalVisible(true)}
           style={{ minHeight: 50, paddingHorizontal: 16 }}
         />
@@ -91,7 +93,7 @@ export default function CustomersScreen({ navigation }) {
         onRefresh={() => loadCustomers()}
         contentContainerStyle={{ padding: 16, paddingTop: 6 }}
         ListEmptyComponent={
-          <Text style={styles.emptyText}>No customers found. Tap "+ Add" to create one.</Text>
+          <Text style={styles.emptyText}>{t('noCustomers')}</Text>
         }
         renderItem={({ item }) => (
           <TouchableOpacity
@@ -113,10 +115,10 @@ export default function CustomersScreen({ navigation }) {
       <Modal visible={modalVisible} animationType="slide" transparent>
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Add New Customer</Text>
+            <Text style={styles.modalTitle}>{t('addNewCustomer')}</Text>
             <ErrorBanner message={modalError} />
             <AppInput
-              label="Mobile Number *"
+              label={t('custMobileLabel')}
               value={newMobile}
               onChangeText={setNewMobile}
               placeholder="10-digit mobile"
@@ -124,20 +126,20 @@ export default function CustomersScreen({ navigation }) {
               maxLength={10}
             />
             <AppInput
-              label="Customer Name (Optional)"
+              label={t('custNameLabel')}
               value={newName}
               onChangeText={setNewName}
               placeholder="e.g. Rahul"
             />
             <AppInput
-              label="Notes (Optional)"
+              label={t('notesOptional')}
               value={newNotes}
               onChangeText={setNewNotes}
               placeholder="Optional notes"
             />
-            <PrimaryButton title="Save Customer" onPress={handleAddCustomer} loading={saving} />
+            <PrimaryButton title={t('saveCustomerBtn')} onPress={handleAddCustomer} loading={saving} />
             <View style={{ height: 10 }} />
-            <SecondaryButton title="Cancel" onPress={() => setModalVisible(false)} />
+            <SecondaryButton title={t('cancelBtn')} onPress={() => setModalVisible(false)} />
           </View>
         </View>
       </Modal>

@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import apiClient, { getApiErrorMessage } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { AppInput, ErrorBanner, PrimaryButton } from '../../components/UI';
 import { FadeSlideIn } from '../../components/AnimatedUI';
 import { COLORS } from '../../theme/colors';
@@ -20,6 +21,7 @@ const LOGO_IMG = require('../../../assets/images/prince-points-logo.jpg');
 
 export default function OtpLoginScreen() {
   const { completePinAuth } = useAuth();
+  const { language, setLanguage, t } = useLanguage();
   const [mode, setMode] = useState('LOGIN'); // LOGIN | REGISTER
 
   const [mobileNumber, setMobileNumber] = useState('');
@@ -104,12 +106,29 @@ export default function OtpLoginScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <View style={styles.langRow}>
+          {[
+            { code: 'en', label: 'English' },
+            { code: 'hi', label: 'हिन्दी' },
+          ].map((l) => (
+            <TouchableOpacity
+              key={l.code}
+              style={[styles.langPill, language === l.code && styles.langPillActive]}
+              onPress={() => setLanguage(l.code)}
+            >
+              <Text style={[styles.langPillText, language === l.code && styles.langPillTextActive]}>
+                {l.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
         <FadeSlideIn delay={0} distance={20} style={styles.brandHeader}>
           <View style={styles.logoRing}>
             <Image source={LOGO_IMG} style={styles.logoImg} resizeMode="cover" />
           </View>
           <Text style={styles.brandTitle}>Prince Points</Text>
-          <Text style={styles.brandSubtitle}>Smart Loyalty for Local Shops</Text>
+          <Text style={styles.brandSubtitle}>{t('brandSubtitle')}</Text>
         </FadeSlideIn>
 
         <FadeSlideIn delay={100} distance={22}>
@@ -117,8 +136,8 @@ export default function OtpLoginScreen() {
             {/* Mode Switcher */}
             <View style={styles.modeRow}>
               {[
-                { key: 'LOGIN', label: 'Login' },
-                { key: 'REGISTER', label: 'New Shop Register' },
+                { key: 'LOGIN', label: t('loginTab') },
+                { key: 'REGISTER', label: t('registerTab') },
               ].map((tab) => (
                 <TouchableOpacity
                   key={tab.key}
@@ -138,7 +157,7 @@ export default function OtpLoginScreen() {
             <ErrorBanner message={error} />
 
             <AppInput
-              label="Mobile Number (+91) *"
+              label={t('mobileLabel')}
               value={mobileNumber}
               onChangeText={setMobileNumber}
               placeholder="e.g. 9911000077"
@@ -147,7 +166,7 @@ export default function OtpLoginScreen() {
             />
 
             <AppInput
-              label={mode === 'LOGIN' ? 'Security PIN *' : 'Create Security PIN (4-6 digits) *'}
+              label={mode === 'LOGIN' ? t('pinLabelLogin') : t('pinLabelCreate')}
               value={pin}
               onChangeText={setPin}
               placeholder="••••"
@@ -158,19 +177,19 @@ export default function OtpLoginScreen() {
 
             {mode === 'REGISTER' ? (
               <>
-                <AppInput label="Owner Name *" value={form.ownerName} onChangeText={updateForm('ownerName')} placeholder="e.g. Ramesh Gupta" />
-                <AppInput label="Shop Name *" value={form.shopName} onChangeText={updateForm('shopName')} placeholder="e.g. Gupta Singar & Kirana" />
-                <AppInput label="Shop Category *" value={form.category} onChangeText={updateForm('category')} placeholder="Grocery / Medical / Salon" />
-                <AppInput label="Address *" value={form.addressLine} onChangeText={updateForm('addressLine')} placeholder="Main Market Road" />
-                <AppInput label="Village / Town *" value={form.village} onChangeText={updateForm('village')} placeholder="Village or Town" />
-                <AppInput label="District *" value={form.district} onChangeText={updateForm('district')} placeholder="District" />
-                <AppInput label="State *" value={form.state} onChangeText={updateForm('state')} placeholder="State" />
-                <AppInput label="Area PIN Code *" value={form.pinCode} onChangeText={updateForm('pinCode')} placeholder="6-digit PIN code" keyboardType="number-pad" maxLength={6} />
+                <AppInput label={t('ownerNameLabel')} value={form.ownerName} onChangeText={updateForm('ownerName')} placeholder="e.g. Ramesh Gupta" />
+                <AppInput label={t('shopNameLabel')} value={form.shopName} onChangeText={updateForm('shopName')} placeholder="e.g. Gupta Singar & Kirana" />
+                <AppInput label={t('categoryLabel')} value={form.category} onChangeText={updateForm('category')} placeholder="Grocery / Medical / Salon" />
+                <AppInput label={t('addressLabel')} value={form.addressLine} onChangeText={updateForm('addressLine')} placeholder="Main Market Road" />
+                <AppInput label={t('villageLabel')} value={form.village} onChangeText={updateForm('village')} placeholder="Village or Town" />
+                <AppInput label={t('districtLabel')} value={form.district} onChangeText={updateForm('district')} placeholder="District" />
+                <AppInput label={t('stateLabel')} value={form.state} onChangeText={updateForm('state')} placeholder="State" />
+                <AppInput label={t('areaPinLabel')} value={form.pinCode} onChangeText={updateForm('pinCode')} placeholder="6-digit PIN code" keyboardType="number-pad" maxLength={6} />
               </>
             ) : null}
 
             <PrimaryButton
-              title={mode === 'LOGIN' ? 'Login to Shop' : 'Create Shop Account'}
+              title={mode === 'LOGIN' ? t('loginBtn') : t('registerBtn')}
               onPress={mode === 'LOGIN' ? handleLogin : handleRegister}
               loading={loading}
               style={{ marginTop: 4 }}
@@ -179,14 +198,9 @@ export default function OtpLoginScreen() {
             {mode === 'LOGIN' ? (
               <TouchableOpacity
                 style={styles.forgotBtn}
-                onPress={() =>
-                  Alert.alert(
-                    'Forgot Security PIN?',
-                    'Please email itfosters@gmaill.com with your registered mobile number and shop name. Prince Points Support will reset your PIN.'
-                  )
-                }
+                onPress={() => Alert.alert(t('forgotPinTitle'), t('forgotPinMsg'))}
               >
-                <Text style={styles.forgotText}>Forgot Security PIN?</Text>
+                <Text style={styles.forgotText}>{t('forgotPin')}</Text>
               </TouchableOpacity>
             ) : null}
           </View>
@@ -241,4 +255,15 @@ const styles = StyleSheet.create({
   modeTextActive: { color: '#FFFFFF' },
   forgotBtn: { marginTop: 14, alignItems: 'center' },
   forgotText: { fontSize: 14, fontWeight: '700', color: COLORS.primary },
+  langRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginBottom: 12 },
+  langPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.35)',
+  },
+  langPillActive: { backgroundColor: COLORS.secondaryBright, borderColor: COLORS.secondaryBright },
+  langPillText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
+  langPillTextActive: { color: COLORS.primaryDark },
 });

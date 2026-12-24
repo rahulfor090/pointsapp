@@ -6,6 +6,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { COLORS } from '../theme/colors';
 import UpiQuickAddModal from '../components/UpiQuickAddModal';
 
@@ -29,6 +30,7 @@ const navigationRef = createNavigationContainerRef();
 
 function VerifiedTabs() {
   const insets = useSafeAreaInsets();
+  const { t } = useLanguage();
   const bottomInset = Math.max(insets.bottom, 8);
 
   return (
@@ -60,16 +62,17 @@ function VerifiedTabs() {
         },
       })}
     >
-      <Tab.Screen name="DashboardTab" component={DashboardScreen} options={{ title: 'Dashboard' }} />
-      <Tab.Screen name="CustomersTab" component={CustomersScreen} options={{ title: 'Customers' }} />
-      <Tab.Screen name="RedeemTab" component={RedeemPointsScreen} options={{ title: 'Redeem' }} />
-      <Tab.Screen name="TransactionsTab" component={TransactionHistoryScreen} options={{ title: 'History' }} />
+      <Tab.Screen name="DashboardTab" component={DashboardScreen} options={{ title: t('tabDashboard') }} />
+      <Tab.Screen name="CustomersTab" component={CustomersScreen} options={{ title: t('tabCustomers') }} />
+      <Tab.Screen name="RedeemTab" component={RedeemPointsScreen} options={{ title: t('tabRedeem') }} />
+      <Tab.Screen name="TransactionsTab" component={TransactionHistoryScreen} options={{ title: t('tabHistory') }} />
     </Tab.Navigator>
   );
 }
 
 export default function AppNavigator() {
   const { loading, isAuthenticated, registrationToken, shopProfile } = useAuth();
+  const { t } = useLanguage();
 
   if (loading) {
     return (
@@ -98,12 +101,12 @@ export default function AppNavigator() {
         ) : (
           <>
             <Stack.Screen name="MainTabs" component={VerifiedTabs} options={{ headerShown: false }} />
-            <Stack.Screen name="AddTransaction" component={AddTransactionScreen} options={{ title: 'Add Transaction' }} />
-            <Stack.Screen name="CustomerDetails" component={CustomerDetailsScreen} options={{ title: 'Customer Details' }} />
-            <Stack.Screen name="Reports" component={ReportsScreen} options={{ title: 'Reports' }} />
-            <Stack.Screen name="ShopSettings" component={ShopSettingsScreen} options={{ title: 'Shop Settings' }} />
-            <Stack.Screen name="Profile" component={ProfileScreen} options={{ title: 'Shop Profile' }} />
-            <Stack.Screen name="AutoCaptureSetup" component={AutoCaptureSetupScreen} options={{ title: 'QR Auto-Capture Setup' }} />
+            <Stack.Screen name="AddTransaction" component={AddTransactionScreen} options={{ title: t('screenAddTransaction') }} />
+            <Stack.Screen name="CustomerDetails" component={CustomerDetailsScreen} options={{ title: t('screenCustomerDetails') }} />
+            <Stack.Screen name="Reports" component={ReportsScreen} options={{ title: t('screenReports') }} />
+            <Stack.Screen name="ShopSettings" component={ShopSettingsScreen} options={{ title: t('screenShopSettings') }} />
+            <Stack.Screen name="Profile" component={ProfileScreen} options={{ title: t('screenProfile') }} />
+            <Stack.Screen name="AutoCaptureSetup" component={AutoCaptureSetupScreen} options={{ title: t('screenAutoCapture') }} />
           </>
         )}
       </Stack.Navigator>

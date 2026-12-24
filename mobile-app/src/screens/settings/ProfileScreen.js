@@ -2,11 +2,13 @@ import React, { useState } from 'react';
 import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import apiClient, { getApiErrorMessage } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { AppInput, ErrorBanner, PrimaryButton, SecondaryButton, StatusBadge } from '../../components/UI';
 import { COLORS } from '../../theme/colors';
 
 export default function ProfileScreen() {
   const { shopProfile, logout } = useAuth();
+  const { t } = useLanguage();
   const [currentPin, setCurrentPin] = useState('');
   const [newPin, setNewPin] = useState('');
   const [loading, setLoading] = useState(false);
@@ -53,7 +55,7 @@ export default function ProfileScreen() {
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.sectionTitle}>Change Security PIN</Text>
+        <Text style={styles.sectionTitle}>{t('changePinTitle')}</Text>
         <ErrorBanner message={error} />
         {success ? (
           <View style={styles.successBox}>
@@ -61,7 +63,7 @@ export default function ProfileScreen() {
           </View>
         ) : null}
         <AppInput
-          label="Current PIN"
+          label={t('currentPinLabel')}
           value={currentPin}
           onChangeText={setCurrentPin}
           placeholder="••••"
@@ -70,7 +72,7 @@ export default function ProfileScreen() {
           secureTextEntry
         />
         <AppInput
-          label="New PIN (4-6 digits)"
+          label={t('newPinLabel')}
           value={newPin}
           onChangeText={setNewPin}
           placeholder="••••"
@@ -78,10 +80,10 @@ export default function ProfileScreen() {
           maxLength={6}
           secureTextEntry
         />
-        <PrimaryButton title="Update PIN" onPress={handleChangePin} loading={loading} />
+        <PrimaryButton title={t('updatePinBtn')} onPress={handleChangePin} loading={loading} />
       </View>
 
-      <SecondaryButton title="Logout" onPress={logout} />
+      <SecondaryButton title={t('logoutBtn')} onPress={logout} />
       <Text style={styles.supportText}>Support: itfosters@gmaill.com</Text>
       <View style={{ height: 32 }} />
     </ScrollView>

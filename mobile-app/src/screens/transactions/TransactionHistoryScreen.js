@@ -2,11 +2,13 @@ import React, { useCallback, useState } from 'react';
 import { View, Text, FlatList, TouchableOpacity, StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import apiClient, { getApiErrorMessage } from '../../api/client';
+import { useLanguage } from '../../context/LanguageContext';
 import { AppInput, ErrorBanner } from '../../components/UI';
 import { COLORS } from '../../theme/colors';
 import { formatDateTime, formatINR } from '../../utils/format';
 
 export default function TransactionHistoryScreen() {
+  const { t } = useLanguage();
   const [tab, setTab] = useState('TRANSACTIONS'); // TRANSACTIONS | REDEMPTIONS
   const [search, setSearch] = useState('');
   const [items, setItems] = useState([]);
@@ -36,14 +38,14 @@ export default function TransactionHistoryScreen() {
   return (
     <View style={styles.container}>
       <View style={styles.tabRow}>
-        {['TRANSACTIONS', 'REDEMPTIONS'].map((t) => (
+        {['TRANSACTIONS', 'REDEMPTIONS'].map((tabItem) => (
           <TouchableOpacity
-            key={t}
-            style={[styles.tabBtn, tab === t && styles.tabBtnActive]}
-            onPress={() => setTab(t)}
+            key={tabItem}
+            style={[styles.tabBtn, tab === tabItem && styles.tabBtnActive]}
+            onPress={() => setTab(tabItem)}
           >
-            <Text style={[styles.tabText, tab === t && styles.tabTextActive]}>
-              {t === 'TRANSACTIONS' ? 'Purchases (Earn)' : 'Redemptions'}
+            <Text style={[styles.tabText, tab === tabItem && styles.tabTextActive]}>
+              {tabItem === 'TRANSACTIONS' ? t('purchasesTab') : t('redemptionsTab')}
             </Text>
           </TouchableOpacity>
         ))}
@@ -53,7 +55,7 @@ export default function TransactionHistoryScreen() {
         <AppInput
           value={search}
           onChangeText={setSearch}
-          placeholder="Search mobile, name, or ref..."
+          placeholder={t('searchRefPlaceholder')}
           style={{ marginBottom: 8 }}
         />
         <ErrorBanner message={error} />
@@ -65,7 +67,7 @@ export default function TransactionHistoryScreen() {
         refreshing={loading}
         onRefresh={loadItems}
         contentContainerStyle={{ padding: 16, paddingTop: 4 }}
-        ListEmptyComponent={<Text style={styles.empty}>No records found.</Text>}
+        ListEmptyComponent={<Text style={styles.empty}>{t('noRecords')}</Text>}
         renderItem={({ item }) => (
           <View style={styles.card}>
             <View style={{ flex: 1 }}>

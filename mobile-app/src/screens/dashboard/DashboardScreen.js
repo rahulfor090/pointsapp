@@ -3,6 +3,7 @@ import { AppState, View, Text, Image, ScrollView, RefreshControl, StyleSheet, To
 import { useFocusEffect } from '@react-navigation/native';
 import apiClient, { getApiErrorMessage } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { ErrorBanner, PrimaryButton, SecondaryButton, StatCard } from '../../components/UI';
 import { CelebrationPop, FadeSlideIn, ScalePressable } from '../../components/AnimatedUI';
 import { COLORS } from '../../theme/colors';
@@ -20,6 +21,7 @@ const HERO_IMG = require('../../../assets/images/shop-hero.jpg');
 
 export default function DashboardScreen({ navigation }) {
   const { shopProfile } = useAuth();
+  const { t } = useLanguage();
   const [summary, setSummary] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
@@ -97,7 +99,7 @@ export default function DashboardScreen({ navigation }) {
             <Text style={styles.shopTitle} numberOfLines={2}>
               {shopProfile?.shop_name || 'Your Shop'}
             </Text>
-            <Text style={styles.ownerText}>Owner: {shopProfile?.owner_name}</Text>
+            <Text style={styles.ownerText}>{t('ownerPrefix')}: {shopProfile?.owner_name}</Text>
           </View>
           <Image source={HERO_IMG} style={styles.heroImg} resizeMode="cover" />
         </View>
@@ -112,12 +114,12 @@ export default function DashboardScreen({ navigation }) {
           onPress={() => navigation.navigate('AutoCaptureSetup')}
         >
           <View style={{ flex: 1, paddingRight: 10 }}>
-            <Text style={styles.redAlertTitle}>QR Auto-Capture Stopped</Text>
+            <Text style={styles.redAlertTitle}>{t('qrStoppedTitle')}</Text>
             <Text style={styles.redAlertSub}>
-              Notification access is off. Tap here to re-enable QR payment capture.
+              {t('qrStoppedSub')}
             </Text>
           </View>
-          <Text style={styles.redAlertAction}>Fix →</Text>
+          <Text style={styles.redAlertAction}>{t('fixArrow')}</Text>
         </TouchableOpacity>
       ) : listenerAvailable && !batteryIgnored ? (
         <TouchableOpacity
@@ -125,12 +127,12 @@ export default function DashboardScreen({ navigation }) {
           onPress={() => navigation.navigate('AutoCaptureSetup')}
         >
           <View style={{ flex: 1, paddingRight: 10 }}>
-            <Text style={styles.autoBannerTitle}>Battery Saver May Stop QR Capture</Text>
+            <Text style={styles.autoBannerTitle}>{t('batteryTitle')}</Text>
             <Text style={styles.autoBannerSub}>
-              Tap to disable battery optimization & enable Autostart for your phone.
+              {t('batterySub')}
             </Text>
           </View>
-          <Text style={styles.enableBtnTextLink}>Setup →</Text>
+          <Text style={styles.enableBtnTextLink}>{t('setupArrow')}</Text>
         </TouchableOpacity>
       ) : null}
 
@@ -139,7 +141,7 @@ export default function DashboardScreen({ navigation }) {
         <CelebrationPop>
           <View style={styles.capturedSection}>
             <Text style={styles.capturedHeader}>
-              Captured QR Payments ({capturedPayments.filter((p) => p.status !== 'NEEDS_REVIEW').length})
+              {t('capturedQrHeader')} ({capturedPayments.filter((p) => p.status !== 'NEEDS_REVIEW').length})
             </Text>
             {capturedPayments
               .filter((p) => p.status !== 'NEEDS_REVIEW')
@@ -152,10 +154,10 @@ export default function DashboardScreen({ navigation }) {
                       {isUnclear ? (
                         <>
                           <Text style={styles.unclearTitle}>
-                            Payment detected from {p.app}
+                            {p.app}
                           </Text>
                           <Text style={styles.capturedMeta}>
-                            Amount unclear — enter manually
+                            {t('amountUnclear')}
                           </Text>
                         </>
                       ) : (
@@ -179,7 +181,7 @@ export default function DashboardScreen({ navigation }) {
                       }
                     >
                       <Text style={styles.creditBtnText}>
-                        {isUnclear ? 'Enter' : 'Credit'}
+                        {isUnclear ? t('enterBtn') : t('creditBtn')}
                       </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
@@ -199,7 +201,7 @@ export default function DashboardScreen({ navigation }) {
       {capturedPayments.filter((p) => p.status === 'NEEDS_REVIEW').length > 0 ? (
         <View style={styles.reviewSection}>
           <Text style={styles.reviewHeader}>
-            Needs Your Review — Refund / Failed ({capturedPayments.filter((p) => p.status === 'NEEDS_REVIEW').length})
+            {t('needsReviewHeader')} ({capturedPayments.filter((p) => p.status === 'NEEDS_REVIEW').length})
           </Text>
           {capturedPayments
             .filter((p) => p.status === 'NEEDS_REVIEW')
@@ -218,7 +220,7 @@ export default function DashboardScreen({ navigation }) {
                   style={styles.dismissBtn}
                   onPress={() => handleDismissPayment(p.id)}
                 >
-                  <Text style={styles.dismissBtnText}>Dismiss</Text>
+                  <Text style={styles.dismissBtnText}>{t('dismissBtn')}</Text>
                 </TouchableOpacity>
               </View>
             ))}
@@ -228,12 +230,12 @@ export default function DashboardScreen({ navigation }) {
       {/* Two Prominent Quick Actions */}
       <FadeSlideIn delay={80} distance={14} style={styles.actionsRow}>
         <PrimaryButton
-          title="+ Add Transaction"
+          title={t('addTransactionBtn')}
           onPress={() => navigation.navigate('AddTransaction')}
           style={{ flex: 1, marginRight: 8, backgroundColor: COLORS.secondary }}
         />
         <SecondaryButton
-          title="Search Customer"
+          title={t('searchCustomerBtn')}
           onPress={() => navigation.navigate('CustomersTab')}
           style={{ flex: 1, marginLeft: 8 }}
         />
@@ -241,32 +243,32 @@ export default function DashboardScreen({ navigation }) {
 
       {/* Metrics Grid */}
       <FadeSlideIn delay={150} distance={16} style={styles.grid}>
-        <StatCard title="Today's Sales" value={formatINR(summary?.todaySales)} accent={COLORS.success} />
-        <StatCard title="Today's Transactions" value={String(summary?.todayTransactionCount ?? 0)} accent={COLORS.primary} />
-        <StatCard title="Today's Customers" value={String(summary?.todayCustomers ?? 0)} accent={COLORS.primaryLight} />
-        <StatCard title="Total Customers" value={String(summary?.totalCustomers ?? 0)} accent={COLORS.primary} />
-        <StatCard title="Points Issued" value={formatINR(summary?.totalPointsIssued)} accent={COLORS.secondary} />
-        <StatCard title="Points Redeemed" value={formatINR(summary?.totalPointsRedeemed)} accent={COLORS.text} />
+        <StatCard title={t('todaysSales')} value={formatINR(summary?.todaySales)} accent={COLORS.success} />
+        <StatCard title={t('todaysTx')} value={String(summary?.todayTransactionCount ?? 0)} accent={COLORS.primary} />
+        <StatCard title={t('todaysCustomers')} value={String(summary?.todayCustomers ?? 0)} accent={COLORS.primaryLight} />
+        <StatCard title={t('totalCustomers')} value={String(summary?.totalCustomers ?? 0)} accent={COLORS.primary} />
+        <StatCard title={t('pointsIssued')} value={formatINR(summary?.totalPointsIssued)} accent={COLORS.secondary} />
+        <StatCard title={t('pointsRedeemed')} value={formatINR(summary?.totalPointsRedeemed)} accent={COLORS.text} />
       </FadeSlideIn>
 
       <FadeSlideIn delay={220} distance={16}>
         <View style={styles.outstandingCard}>
-          <Text style={styles.outstandingLabel}>Total Outstanding Loyalty Balance</Text>
+          <Text style={styles.outstandingLabel}>{t('totalOutstanding')}</Text>
           <Text style={styles.outstandingValue}>{formatINR(summary?.totalOutstandingBalance)}</Text>
         </View>
       </FadeSlideIn>
 
       {/* Quick Navigation */}
       <FadeSlideIn delay={280} distance={16}>
-        <Text style={styles.sectionTitle}>Quick Navigation</Text>
+        <Text style={styles.sectionTitle}>{t('quickNavigation')}</Text>
         <View style={styles.navGrid}>
           {[
-            { label: 'Redeem Points', screen: 'RedeemTab' },
-            { label: 'Transactions', screen: 'TransactionsTab' },
-            { label: 'Reports & CSV', screen: 'Reports' },
-            { label: 'Shop Settings', screen: 'ShopSettings' },
-            { label: 'QR Auto-Capture', screen: 'AutoCaptureSetup' },
-            { label: 'Shop Profile', screen: 'Profile' },
+            { label: t('navRedeem'), screen: 'RedeemTab' },
+            { label: t('navTransactions'), screen: 'TransactionsTab' },
+            { label: t('navReports'), screen: 'Reports' },
+            { label: t('navSettings'), screen: 'ShopSettings' },
+            { label: t('navAutoCapture'), screen: 'AutoCaptureSetup' },
+            { label: t('navProfile'), screen: 'Profile' },
           ].map((item) => (
             <ScalePressable
               key={item.screen}

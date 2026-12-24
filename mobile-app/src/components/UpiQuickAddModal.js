@@ -9,8 +9,10 @@ import {
   subscribeToCapturedPayments,
 } from '../services/upiNotificationService';
 import { PrimaryButton, SecondaryButton } from './UI';
+import { useLanguage } from '../context/LanguageContext';
 
 export default function UpiQuickAddModal({ navigationRef }) {
+  const { t } = useLanguage();
   const [activePayment, setActivePayment] = useState(null);
   const shownIdsRef = useRef(new Set());
 
@@ -77,12 +79,12 @@ export default function UpiQuickAddModal({ navigationRef }) {
     <Modal visible transparent animationType="fade" onRequestClose={() => setActivePayment(null)}>
       <View style={styles.backdrop}>
         <View style={styles.card}>
-          <Text style={styles.tag}>UPI PAYMENT DETECTED</Text>
+          <Text style={styles.tag}>{t('upiDetectedTag')}</Text>
           <Text style={styles.appLabel}>{activePayment.app}</Text>
 
           {isUnclear ? (
             <Text style={styles.unclearText}>
-              Payment detected — amount unclear. Enter manually to credit points.
+              {t('amountUnclear')}
             </Text>
           ) : (
             <Text style={styles.amount}>{formatINR(activePayment.amount)}</Text>
@@ -94,13 +96,13 @@ export default function UpiQuickAddModal({ navigationRef }) {
 
           <View style={styles.actions}>
             <PrimaryButton
-              title={isUnclear ? 'Enter Transaction →' : 'Quick Add Points →'}
+              title={isUnclear ? t('enterTxBtn') : t('quickAddPointsBtn')}
               onPress={handleQuickAdd}
             />
             <View style={{ height: 10 }} />
-            <SecondaryButton title="Later" onPress={() => setActivePayment(null)} />
+            <SecondaryButton title={t('laterBtn')} onPress={() => setActivePayment(null)} />
             <TouchableOpacity style={styles.dismissBtn} onPress={handleDismiss}>
-              <Text style={styles.dismissText}>Dismiss This Payment</Text>
+              <Text style={styles.dismissText}>{t('dismissPaymentBtn')}</Text>
             </TouchableOpacity>
           </View>
         </View>

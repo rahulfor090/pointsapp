@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import {
   buildPointsMessage,
   openSmsWithMessage,
@@ -19,6 +20,7 @@ export default function ShareBalanceRow({
   reference = '',
 }) {
   const { shopProfile } = useAuth();
+  const { language, t } = useLanguage();
   if (!mobileNumber) return null;
 
   const msg = buildPointsMessage({
@@ -29,6 +31,7 @@ export default function ShareBalanceRow({
     points,
     availableBalance,
     reference,
+    language,
   });
 
   return (
@@ -38,7 +41,7 @@ export default function ShareBalanceRow({
         onPress={() => openWhatsAppWithMessage(mobileNumber, msg)}
       >
         <Ionicons name="logo-whatsapp" size={16} color="#FFFFFF" />
-        <Text style={styles.waText}>Send on WhatsApp</Text>
+        <Text style={styles.waText}>{t('sendOnWhatsApp')}</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -46,7 +49,7 @@ export default function ShareBalanceRow({
         onPress={() => openSmsWithMessage(mobileNumber, msg)}
       >
         <Ionicons name="chatbubble-outline" size={15} color={COLORS.primary} />
-        <Text style={styles.smsText}>Send SMS</Text>
+        <Text style={styles.smsText}>{t('sendSms')}</Text>
       </TouchableOpacity>
     </View>
   );

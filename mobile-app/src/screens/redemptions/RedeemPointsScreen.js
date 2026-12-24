@@ -9,6 +9,7 @@ import {
   StyleSheet,
 } from 'react-native';
 import apiClient, { getApiErrorMessage } from '../../api/client';
+import { useLanguage } from '../../context/LanguageContext';
 import { AppInput, ErrorBanner, PrimaryButton } from '../../components/UI';
 import { CelebrationPop, FadeSlideIn } from '../../components/AnimatedUI';
 import ShareBalanceRow from '../../components/ShareBalanceRow';
@@ -24,6 +25,7 @@ const TYPES = [
 ];
 
 export default function RedeemPointsScreen({ route }) {
+  const { t } = useLanguage();
   const preselected = route.params?.customer || null;
 
   const [query, setQuery] = useState(preselected?.mobile_number || '');
@@ -143,9 +145,9 @@ export default function RedeemPointsScreen({ route }) {
         <View style={styles.bannerCard}>
           <Image source={GIFT_IMG} style={styles.bannerImg} resizeMode="cover" />
           <View style={{ flex: 1 }}>
-            <Text style={styles.bannerTitle}>Redeem Customer Rewards</Text>
+            <Text style={styles.bannerTitle}>{t('redeemBannerTitle')}</Text>
             <Text style={styles.bannerSub}>
-              Give instant cash discounts or free products from customer balance.
+              {t('redeemBannerSub')}
             </Text>
           </View>
         </View>
@@ -156,7 +158,7 @@ export default function RedeemPointsScreen({ route }) {
       {success ? (
         <CelebrationPop>
           <View style={styles.successBox}>
-            <Text style={styles.successTitle}>Redemption Confirmed!</Text>
+            <Text style={styles.successTitle}>{t('redeemConfirmed')}</Text>
             <Text>Ref: {success.redemption.redemption_ref}</Text>
             <Text style={styles.successBal}>New Balance: {formatINR(success.updatedBalance)}</Text>
             <ShareBalanceRow
@@ -173,7 +175,7 @@ export default function RedeemPointsScreen({ route }) {
 
       <FadeSlideIn delay={80} distance={14} style={styles.formCard}>
         <AppInput
-          label="Search Customer by Mobile"
+          label={t('searchCustMobile')}
           value={query}
           onChangeText={(val) => {
             setQuery(val);
@@ -196,29 +198,33 @@ export default function RedeemPointsScreen({ route }) {
           <CelebrationPop>
             <View style={styles.balanceCard}>
               <Text style={styles.custTitle}>{customer.customer_name || customer.mobile_number}</Text>
-              <Text style={styles.availLabel}>Available Balance</Text>
+              <Text style={styles.availLabel}>{t('availBalance')}</Text>
               <Text style={styles.availValue}>{formatINR(customer.available_balance)}</Text>
             </View>
           </CelebrationPop>
         ) : null}
 
-        <Text style={styles.sectionLabel}>Redemption Type</Text>
+        <Text style={styles.sectionLabel}>{t('redemptionType')}</Text>
         <View style={styles.typeRow}>
-          {TYPES.map((t) => (
+          {[
+            { key: 'CASH_DISCOUNT', label: t('typeCashDiscount') },
+            { key: 'FREE_PRODUCT', label: t('typeFreeProduct') },
+            { key: 'OTHER', label: t('typeOther') },
+          ].map((typeItem) => (
             <TouchableOpacity
-              key={t.key}
-              style={[styles.typeChip, redemptionType === t.key && styles.typeChipActive]}
-              onPress={() => setRedemptionType(t.key)}
+              key={typeItem.key}
+              style={[styles.typeChip, redemptionType === typeItem.key && styles.typeChipActive]}
+              onPress={() => setRedemptionType(typeItem.key)}
             >
-              <Text style={[styles.typeText, redemptionType === t.key && styles.typeTextActive]}>
-                {t.label}
+              <Text style={[styles.typeText, redemptionType === typeItem.key && styles.typeTextActive]}>
+                {typeItem.label}
               </Text>
             </TouchableOpacity>
           ))}
         </View>
 
         <AppInput
-          label="Redemption Amount (₹) *"
+          label={t('redeemAmtLabel')}
           value={amount}
           onChangeText={setAmount}
           placeholder="e.g. 100"
@@ -227,18 +233,18 @@ export default function RedeemPointsScreen({ route }) {
 
         {redemptionType === 'FREE_PRODUCT' ? (
           <AppInput
-            label="Product Name"
+            label={t('productNameLabel')}
             value={productName}
             onChangeText={setProductName}
             placeholder="e.g. 1kg Sugar"
           />
         ) : null}
 
-        <AppInput label="Description (Optional)" value={description} onChangeText={setDescription} placeholder="Benefit description" />
-        <AppInput label="Notes (Optional)" value={notes} onChangeText={setNotes} placeholder="Optional notes" />
+        <AppInput label={t('descOptional')} value={description} onChangeText={setDescription} placeholder="Benefit description" />
+        <AppInput label={t('notesOptional')} value={notes} onChangeText={setNotes} placeholder="Optional notes" />
 
         <ErrorBanner message={error} />
-        <PrimaryButton title="Redeem Points" onPress={confirmAndRedeem} loading={loading} />
+        <PrimaryButton title={t('redeemBtn')} onPress={confirmAndRedeem} loading={loading} />
       </FadeSlideIn>
     </ScrollView>
   );
