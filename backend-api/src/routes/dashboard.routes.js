@@ -32,6 +32,15 @@ router.get('/reports/customers', authenticateShopkeeper, requireVerifiedShop, as
   }
 });
 
+router.get('/reports/inactive-customers', authenticateShopkeeper, requireVerifiedShop, async (req, res, next) => {
+  try {
+    const report = await dashboardService.getInactiveCustomers(req.auth.shopId, req.query);
+    return sendSuccess(res, report);
+  } catch (err) {
+    return next(err);
+  }
+});
+
 router.get('/reports/export/csv', authenticateShopkeeper, requireVerifiedShop, async (req, res, next) => {
   try {
     const csv = await dashboardService.exportTransactionsCsv(req.auth.shopId, req.query);

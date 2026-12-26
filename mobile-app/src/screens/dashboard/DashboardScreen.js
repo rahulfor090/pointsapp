@@ -8,6 +8,7 @@ import { ErrorBanner, PrimaryButton, SecondaryButton, StatCard } from '../../com
 import { CelebrationPop, FadeSlideIn, ScalePressable } from '../../components/AnimatedUI';
 import { COLORS } from '../../theme/colors';
 import { formatINR } from '../../utils/format';
+import { shareShopPosterPdf } from '../../utils/shopPoster';
 import {
   clearCapturedPayment,
   getPendingCapturedPayments,
@@ -265,6 +266,7 @@ export default function DashboardScreen({ navigation }) {
           {[
             { label: t('navRedeem'), screen: 'RedeemTab' },
             { label: t('navTransactions'), screen: 'TransactionsTab' },
+            { label: t('navInactiveCustomers'), screen: 'InactiveCustomers' },
             { label: t('navReports'), screen: 'Reports' },
             { label: t('navSettings'), screen: 'ShopSettings' },
             { label: t('navAutoCapture'), screen: 'AutoCaptureSetup' },
@@ -278,6 +280,12 @@ export default function DashboardScreen({ navigation }) {
               <Text style={styles.navChipText}>{item.label}</Text>
             </ScalePressable>
           ))}
+          <ScalePressable
+            style={[styles.navChip, { borderColor: COLORS.secondary }]}
+            onPress={() => shareShopPosterPdf(shopProfile)}
+          >
+            <Text style={[styles.navChipText, { color: COLORS.secondary }]}>{t('navShopPoster')}</Text>
+          </ScalePressable>
         </View>
       </FadeSlideIn>
     </ScrollView>

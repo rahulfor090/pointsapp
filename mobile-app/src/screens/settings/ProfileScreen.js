@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { AppInput, ErrorBanner, PrimaryButton, SecondaryButton, StatusBadge } from '../../components/UI';
 import { COLORS } from '../../theme/colors';
+import { printShopPoster, shareShopPosterPdf } from '../../utils/shopPoster';
 
 export default function ProfileScreen() {
   const { shopProfile, logout } = useAuth();
@@ -55,6 +56,14 @@ export default function ProfileScreen() {
       </View>
 
       <View style={styles.card}>
+        <Text style={styles.sectionTitle}>{t('shopPosterTitle')}</Text>
+        <Text style={styles.posterSub}>{t('shopPosterSub')}</Text>
+        <PrimaryButton title={t('sharePosterBtn')} onPress={() => shareShopPosterPdf(shopProfile)} />
+        <View style={{ height: 10 }} />
+        <SecondaryButton title={t('printPosterBtn')} onPress={() => printShopPoster(shopProfile)} />
+      </View>
+
+      <View style={styles.card}>
         <Text style={styles.sectionTitle}>{t('changePinTitle')}</Text>
         <ErrorBanner message={error} />
         {success ? (
@@ -98,6 +107,7 @@ const styles = StyleSheet.create({
   code: { fontSize: 13, color: COLORS.textMuted, marginTop: 2 },
   row: { fontSize: 15, color: COLORS.text, marginTop: 8, lineHeight: 22 },
   sectionTitle: { fontSize: 17, fontWeight: '800', color: COLORS.primary, marginBottom: 12 },
+  posterSub: { fontSize: 13, color: COLORS.textMuted, marginBottom: 12, lineHeight: 19 },
   successBox: { backgroundColor: COLORS.successBg, padding: 10, borderRadius: 10, marginBottom: 12 },
   successText: { color: COLORS.success, fontWeight: '700' },
   supportText: { textAlign: 'center', color: COLORS.textMuted, fontSize: 13, marginTop: 16 },

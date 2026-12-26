@@ -11,6 +11,7 @@ export const TRANSLATIONS = {
     screenShopSettings: 'Shop Settings',
     screenProfile: 'Shop Profile',
     screenAutoCapture: 'QR Auto-Capture Setup',
+    screenInactiveCustomers: 'Inactive Customers (Come Back)',
 
     // Auth / Login
     brandSubtitle: 'Smart Loyalty for Local Shops',
@@ -51,6 +52,8 @@ export const TRANSLATIONS = {
     navReports: 'Reports & CSV',
     navSettings: 'Shop Settings',
     navAutoCapture: 'QR Auto-Capture',
+    navInactiveCustomers: 'Come Back (30d)',
+    navShopPoster: 'Shop Poster',
     navProfile: 'Shop Profile',
     qrStoppedTitle: 'QR Auto-Capture Stopped',
     qrStoppedSub: 'Notification access is off. Tap here to re-enable QR payment capture.',
@@ -133,6 +136,13 @@ export const TRANSLATIONS = {
     enterTxBtn: 'Enter Transaction →',
     laterBtn: 'Later',
     dismissPaymentBtn: 'Dismiss This Payment',
+    daysUnit: 'Days',
+    daysAgo: 'days ago',
+    noInactiveCustomers: 'All customers visited recently!',
+    shopPosterTitle: 'Printable Counter Poster',
+    shopPosterSub: 'Print or share a Hindi + English poster for your shop counter.',
+    sharePosterBtn: 'Share Poster PDF',
+    printPosterBtn: 'Print Poster',
   },
 
   hi: {
@@ -147,6 +157,7 @@ export const TRANSLATIONS = {
     screenShopSettings: 'दुकान सेटिंग्स',
     screenProfile: 'दुकान प्रोफाइल',
     screenAutoCapture: 'QR ऑटो-कैप्चर सेटअप',
+    screenInactiveCustomers: '30 दिन से न आने वाले ग्राहक',
 
     // Auth / Login
     brandSubtitle: 'स्थानीय दुकानों के लिए स्मार्ट लॉयल्टी',
@@ -187,6 +198,8 @@ export const TRANSLATIONS = {
     navReports: 'रिपोर्ट्स व CSV',
     navSettings: 'दुकान सेटिंग्स',
     navAutoCapture: 'QR ऑटो-कैप्चर',
+    navInactiveCustomers: 'वापस बुलाएं (30 दिन)',
+    navShopPoster: 'दुकान पोस्टर',
     navProfile: 'दुकान प्रोफाइल',
     qrStoppedTitle: 'QR ऑटो-कैप्चर बंद है',
     qrStoppedSub: 'नोटिफिकेशन अनुमति बंद है। QR पेमेंट कैप्चर चालू करने के लिए टैप करें।',
@@ -269,5 +282,12 @@ export const TRANSLATIONS = {
     enterTxBtn: 'लेनदेन दर्ज करें →',
     laterBtn: 'बाद में',
     dismissPaymentBtn: 'इस पेमेंट को हटाएं',
+    daysUnit: 'दिन',
+    daysAgo: 'दिन पहले',
+    noInactiveCustomers: 'सभी ग्राहक हाल ही में आए हैं!',
+    shopPosterTitle: 'दुकान काउंटर पोस्टर',
+    shopPosterSub: 'काउंटर पर चिपकाने के लिए हिन्दी + अंग्रेज़ी पोस्टर प्रिंट या शेयर करें।',
+    sharePosterBtn: 'पोस्टर PDF शेयर करें',
+    printPosterBtn: 'पोस्टर प्रिंट करें',
   },
 };

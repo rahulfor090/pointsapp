@@ -15,7 +15,22 @@ export function buildPointsMessage({
   const greeting = customerName ? `Namaste ${customerName}!` : 'Namaste!';
 
   if (type === 'EARN') {
+    if (type === 'COME_BACK') {
     if (isHi) {
+      return (
+        `नमस्ते${customerName ? ` ${customerName}` : ''}!\n` +
+        `*${shopName}* पर आपकी याद आई।\n` +
+        `आपके *${formatINR(availableBalance)}* लॉयल्टी पॉइंट्स जमा हैं — इस हफ्ते आकर इनका लाभ उठाएं!`
+      );
+    }
+    return (
+      `${greeting}\n` +
+      `We missed you at *${shopName}*!\n` +
+      `You have *${formatINR(availableBalance)}* loyalty points waiting — visit this week to use them!`
+    );
+  }
+
+  if (isHi) {
       return (
         `नमस्ते${customerName ? ` ${customerName}` : ''}!\n` +
         `*${shopName}* से खरीदारी के लिए धन्यवाद।\n` +
@@ -36,7 +51,22 @@ export function buildPointsMessage({
   }
 
   if (type === 'REDEEM') {
+    if (type === 'COME_BACK') {
     if (isHi) {
+      return (
+        `नमस्ते${customerName ? ` ${customerName}` : ''}!\n` +
+        `*${shopName}* पर आपकी याद आई।\n` +
+        `आपके *${formatINR(availableBalance)}* लॉयल्टी पॉइंट्स जमा हैं — इस हफ्ते आकर इनका लाभ उठाएं!`
+      );
+    }
+    return (
+      `${greeting}\n` +
+      `We missed you at *${shopName}*!\n` +
+      `You have *${formatINR(availableBalance)}* loyalty points waiting — visit this week to use them!`
+    );
+  }
+
+  if (isHi) {
       return (
         `नमस्ते${customerName ? ` ${customerName}` : ''}!\n` +
         `*${shopName}* पर पॉइंट्स रिडीम किए गए।\n` +
@@ -51,6 +81,21 @@ export function buildPointsMessage({
       `Redeemed: ${formatINR(points)}\n` +
       `*Remaining Points Balance: ${formatINR(availableBalance)}*` +
       (reference ? `\nRef: ${reference}` : '')
+    );
+  }
+
+  if (type === 'COME_BACK') {
+    if (isHi) {
+      return (
+        `नमस्ते${customerName ? ` ${customerName}` : ''}!\n` +
+        `*${shopName}* पर आपकी याद आई।\n` +
+        `आपके *${formatINR(availableBalance)}* लॉयल्टी पॉइंट्स जमा हैं — इस हफ्ते आकर इनका लाभ उठाएं!`
+      );
+    }
+    return (
+      `${greeting}\n` +
+      `We missed you at *${shopName}*!\n` +
+      `You have *${formatINR(availableBalance)}* loyalty points waiting — visit this week to use them!`
     );
   }
 

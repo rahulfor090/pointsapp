@@ -163,9 +163,33 @@ async function exportTransactionsCsv(shopId, { fromDate = '', toDate = '' } = {}
   return [header, ...lines].join('\n');
 }
 
+async function getInactiveCustomers(shopId, { days = 30, limit = 50 } = {}) {
+  const pool = getPool();
+  const safeDays = Math.min(Math.max(parseInt(days, 10) || 30, 1), 365);
+  const safeLimit = Math.min(Math.max(parseInt(limit, 10) || 50, 1), 200);
+
+  const [rows] = await pool.query(
+    `SELECT sc.id, sc.mobile_number, sc.customer_name,
+            COALESCE(b.total_purchases, 0.00) AS total_purchases,
+            COALESCE(b.available_balance, 0.00) AS available_balance,
+            COALESCE(b.last_transaction_at, sc.created_at) AS last_visit_at,
+            DATEDIFF(NOW(), COALESCE(b.last_transaction_at, sc.created_at)) AS days_inactive
+     FROM shop_customers sc
+     LEFT JOIN customer_loyalty_balances b ON b.shop_customer_id = sc.id AND b.shop_id = sc.shop_id
+     WHERE sc.shop_id = ? AND sc.deleted_at IS NULL
+       AND COALESCE(b.last_transaction_at, sc.created_at) <= DATE_SUB(NOW(), INTERVAL ? DAY)
+     ORDER BY available_balance DESC, last_visit_at ASC
+     LIMIT ?`,
+    [shopId, safeDays, safeLimit]
+  );
+
+  return { days: safeDays, items: rows };
+}
+
 module.exports = {
   getDashboardSummary,
   getSalesReport,
   getCustomerReport,
   exportTransactionsCsv,
+  getInactiveCustomers,
 };
