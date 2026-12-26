@@ -23,7 +23,10 @@
           "android": {
             "compileSdkVersion": 36,
             "targetSdkVersion": 36,
-            "buildToolsVersion": "36.0.0"
+            "buildToolsVersion": "36.0.0",
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true,
+            "extraProguardRules": "-keep class com.itfosters.points.PaymentNotificationService { *; }\n-keep class com.itfosters.points.UpiListenerModule { *; }\n-keep class com.itfosters.points.UpiListenerPackage { *; }"
           }
         }
       ],
