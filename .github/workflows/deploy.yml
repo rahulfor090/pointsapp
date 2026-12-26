@@ -14,7 +14,19 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Build Admin Panel
+        run: |
+          cd admin-panel
+          npm ci
+          VITE_API_URL=https://meditationinhindi.online/prince_app/api/v1 npm run build
+          cp -r dist/* .
 
       - name: Deploy using rsync
         uses: burnett01/rsync-deployments@v9
@@ -26,7 +38,6 @@ jobs:
             --exclude='.github/'
             --exclude='node_modules/'
             --exclude='.env'
-            --exclude='admin-panel/dist/'
           path: ./
           remote_path: /var/www/html/prince_app/
           remote_host: ${{ secrets.SERVER_HOST }}
