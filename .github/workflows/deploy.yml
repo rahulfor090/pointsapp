@@ -22,12 +22,11 @@ jobs:
           switches: >-
             -avzr
             --delete
-            --exclude=.git/
-            --exclude=.github/
-            --exclude=node_modules/
-            --exclude=.env
-            --exclude=.env.*
-            --exclude=.DS_Store
+            --exclude='.git/'
+            --exclude='.github/'
+            --exclude='node_modules/'
+            --exclude='.env'
+            --exclude='admin-panel/dist/'
           path: ./
           remote_path: /var/www/html/prince_app/
           remote_host: ${{ secrets.SERVER_HOST }}
