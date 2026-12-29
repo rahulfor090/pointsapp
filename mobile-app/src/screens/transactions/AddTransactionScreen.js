@@ -25,10 +25,11 @@ export default function AddTransactionScreen({ route, navigation }) {
   const preselected = route.params?.customer || null;
   const prefillAmount = route.params?.prefillAmount ? String(route.params.prefillAmount) : '';
   const prefillName = route.params?.prefillName || '';
+  const prefillMobile = route.params?.prefillMobile || '';
   const prefillNotes = route.params?.prefillNotes || '';
   const capturedPaymentId = route.params?.capturedPaymentId || null;
 
-  const [mobileNumber, setMobileNumber] = useState(preselected?.mobile_number || '');
+  const [mobileNumber, setMobileNumber] = useState(preselected?.mobile_number || prefillMobile);
   const [customerName, setCustomerName] = useState(preselected?.customer_name || prefillName);
   const [selectedCustomerId, setSelectedCustomerId] = useState(preselected?.id || null);
   const [suggestions, setSuggestions] = useState([]);

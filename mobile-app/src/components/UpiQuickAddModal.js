@@ -63,6 +63,7 @@ export default function UpiQuickAddModal({ navigationRef }) {
       navigationRef.navigate('AddTransaction', {
         prefillAmount: isUnclear ? '' : p.amount,
         prefillName: p.payerName || '',
+        prefillMobile: p.payerMobile || '',
         prefillNotes: `UPI Auto-Capture (${p.app})`,
         capturedPaymentId: p.id,
       });
@@ -90,8 +91,10 @@ export default function UpiQuickAddModal({ navigationRef }) {
             <Text style={styles.amount}>{formatINR(activePayment.amount)}</Text>
           )}
 
-          {activePayment.payerName ? (
-            <Text style={styles.payer}>From: {activePayment.payerName}</Text>
+          {activePayment.payerName || activePayment.payerMobile ? (
+            <Text style={styles.payer}>
+              {[activePayment.payerName, activePayment.payerMobile].filter(Boolean).join(' • ')}
+            </Text>
           ) : null}
 
           <View style={styles.actions}>

@@ -8,4 +8,11 @@ build/
 eas-archive/
 *.log
 *.zip
+*.aab
+*.apk
+*.jks
+*.keystore
+*.pem
+credentials.json
+mobile-app/credentials/
 .DS_Store

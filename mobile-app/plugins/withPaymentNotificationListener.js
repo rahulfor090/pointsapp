@@ -75,6 +75,7 @@ class PaymentNotificationService : NotificationListenerService() {
     private val AMOUNT_PATTERN = Pattern.compile("(?:₹|Rs\\\\.?|INR)[\\\\s\\\\u00A0]*([0-9,]+(?:\\\\.[0-9]{1,2})?)", Pattern.CASE_INSENSITIVE)
     private val FALLBACK_AMOUNT_PATTERN = Pattern.compile("(?:received|credited|paid you)[\\\\s\\\\u00A0]+([0-9,]+(?:\\\\.[0-9]{1,2})?)", Pattern.CASE_INSENSITIVE)
     private val SENDER_PATTERN = Pattern.compile("(?:from|by)[\\\\s\\\\u00A0]+([A-Za-z0-9 ._-]{2,40})", Pattern.CASE_INSENSITIVE)
+    private val MOBILE_VPA_PATTERN = Pattern.compile("(?<![0-9])([6-9][0-9]{9})(?=@)")
 
     fun makeDedupeKey(app: String, amount: String, payerName: String): String {
       val normPayer = payerName.trim().lowercase().replace(Regex("\\\\s+"), " ")
@@ -190,6 +191,12 @@ class PaymentNotificationService : NotificationListenerService() {
       payerName = senderMatcher.group(1)?.trim() ?: ""
     }
 
+    var payerMobile = ""
+    val mobileMatcher = MOBILE_VPA_PATTERN.matcher(combined)
+    if (mobileMatcher.find()) {
+      payerMobile = mobileMatcher.group(1) ?: ""
+    }
+
     // 3. Dedupe on (app, amount, payerName) within 90s against pending & already-consumed captures
     val dedupeKey = makeDedupeKey(appLabel, formattedAmount, payerName)
     if (isDuplicateWithinWindow(applicationContext, dedupeKey, now)) {
@@ -203,6 +210,7 @@ class PaymentNotificationService : NotificationListenerService() {
       put("app", appLabel)
       put("amount", formattedAmount)
       put("payerName", payerName)
+      put("payerMobile", payerMobile)
       put("rawText", combined.take(240))
       put("capturedAt", now)
     }
@@ -282,6 +290,7 @@ class UpiListenerModule(private val reactContext: ReactApplicationContext) :
         putString("app", record.optString("app"))
         putString("amount", record.optString("amount"))
         putString("payerName", record.optString("payerName"))
+        putString("payerMobile", record.optString("payerMobile"))
         putString("rawText", record.optString("rawText"))
         putDouble("capturedAt", record.optDouble("capturedAt"))
       }
@@ -368,6 +377,7 @@ class UpiListenerModule(private val reactContext: ReactApplicationContext) :
           putString("app", obj.optString("app"))
           putString("amount", obj.optString("amount"))
           putString("payerName", obj.optString("payerName"))
+          putString("payerMobile", obj.optString("payerMobile"))
           putString("rawText", obj.optString("rawText"))
           putDouble("capturedAt", obj.optDouble("capturedAt"))
         }

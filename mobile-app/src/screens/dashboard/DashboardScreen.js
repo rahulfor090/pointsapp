@@ -165,7 +165,7 @@ export default function DashboardScreen({ navigation }) {
                         <>
                           <Text style={styles.capturedAmount}>{formatINR(p.amount)}</Text>
                           <Text style={styles.capturedMeta}>
-                            {p.payerName ? `${p.payerName} • ` : ''}{p.app}
+                            {[p.payerName, p.payerMobile, p.app].filter(Boolean).join(' • ')}
                           </Text>
                         </>
                       )}
@@ -176,6 +176,7 @@ export default function DashboardScreen({ navigation }) {
                         navigation.navigate('AddTransaction', {
                           prefillAmount: isUnclear ? '' : p.amount,
                           prefillName: p.payerName || '',
+                          prefillMobile: p.payerMobile || '',
                           prefillNotes: `UPI Auto-Capture (${p.app})`,
                           capturedPaymentId: p.id,
                         })
