@@ -14,6 +14,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { AppInput, ErrorBanner, PrimaryButton, SecondaryButton } from '../../components/UI';
 import { CelebrationPop, FadeSlideIn } from '../../components/AnimatedUI';
 import ShareBalanceRow from '../../components/ShareBalanceRow';
+import ContactPickerModal from '../../components/ContactPickerModal';
 import { COLORS } from '../../theme/colors';
 import { formatINR, generateIdempotencyKey } from '../../utils/format';
 import { clearCapturedPayment } from '../../services/upiNotificationService';
@@ -44,6 +45,7 @@ export default function AddTransactionScreen({ route, navigation }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [successData, setSuccessData] = useState(null);
+  const [contactsOpen, setContactsOpen] = useState(false);
 
   useEffect(() => {
     apiClient
@@ -169,8 +171,13 @@ export default function AddTransactionScreen({ route, navigation }) {
         ) : null}
 
         <FadeSlideIn delay={40} distance={14} style={styles.formCard}>
+          <View style={styles.mobileHeaderRow}>
+            <Text style={styles.mobileLabel}>{t('custMobileLabel')}</Text>
+            <TouchableOpacity style={styles.contactsBtn} onPress={() => setContactsOpen(true)}>
+              <Text style={styles.contactsBtnText}>📒 {t('pickFromContacts')}</Text>
+            </TouchableOpacity>
+          </View>
           <AppInput
-            label={t('custMobileLabel')}
             value={mobileNumber}
             onChangeText={handleMobileChange}
             placeholder={t('custMobilePlaceholder')}
@@ -249,6 +256,17 @@ export default function AddTransactionScreen({ route, navigation }) {
           <SecondaryButton title={t('backToDashboard')} onPress={() => navigation.goBack()} />
         </FadeSlideIn>
       </ScrollView>
+
+      <ContactPickerModal
+        visible={contactsOpen}
+        onClose={() => setContactsOpen(false)}
+        onSelect={({ mobileNumber: pickedMobile, customerName: pickedName }) => {
+          setSelectedCustomerId(null);
+          setMobileNumber(pickedMobile);
+          if (pickedName) setCustomerName(pickedName);
+          setSuccessData(null);
+        }}
+      />
     </KeyboardAvoidingView>
   );
 }
@@ -312,4 +330,20 @@ const styles = StyleSheet.create({
   successTitle: { fontSize: 17, fontWeight: '800', color: COLORS.success, marginBottom: 2 },
   successText: { fontSize: 13, color: COLORS.text },
   successBalance: { fontSize: 16, fontWeight: '900', color: COLORS.success, marginTop: 2 },
+  mobileHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  mobileLabel: { fontSize: 13, fontWeight: '700', color: COLORS.text },
+  contactsBtn: {
+    backgroundColor: COLORS.primarySoft,
+    borderWidth: 1,
+    borderColor: COLORS.primaryLight,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  contactsBtnText: { fontSize: 12, fontWeight: '700', color: COLORS.primary },
 });

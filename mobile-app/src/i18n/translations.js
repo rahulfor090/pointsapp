@@ -143,6 +143,10 @@ export const TRANSLATIONS = {
     shopPosterSub: 'Print or share a Hindi + English poster for your shop counter.',
     sharePosterBtn: 'Share Poster PDF',
     printPosterBtn: 'Print Poster',
+    pickFromContacts: 'Pick from Contacts',
+    searchContactsPlaceholder: 'Search contact name or mobile...',
+    contactsPermDenied: 'Contacts permission is required to pick a customer number.',
+    noContactsFound: 'No matching 10-digit Indian mobile contacts found.',
   },
 
   hi: {
@@ -289,5 +293,9 @@ export const TRANSLATIONS = {
     shopPosterSub: 'काउंटर पर चिपकाने के लिए हिन्दी + अंग्रेज़ी पोस्टर प्रिंट या शेयर करें।',
     sharePosterBtn: 'पोस्टर PDF शेयर करें',
     printPosterBtn: 'पोस्टर प्रिंट करें',
+    pickFromContacts: 'फ़ोन कॉन्टैक्ट्स से चुनें',
+    searchContactsPlaceholder: 'नाम या मोबाइल नंबर खोजें...',
+    contactsPermDenied: 'ग्राहक का नंबर चुनने के लिए कॉन्टैक्ट्स की अनुमति आवश्यक है।',
+    noContactsFound: 'कोई 10-अंकीय भारतीय मोबाइल नंबर नहीं मिला।',
   },
 };
