@@ -157,8 +157,8 @@ export default function DashboardScreen({ navigation }) {
                           <Text style={styles.unclearTitle}>
                             {p.app}
                           </Text>
-                          <Text style={styles.capturedMeta}>
-                            {t('amountUnclear')}
+                          <Text style={styles.capturedMeta} numberOfLines={2}>
+                            {p.rawText || t('amountUnclear')}
                           </Text>
                         </>
                       ) : (

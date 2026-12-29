@@ -72,8 +72,9 @@ class PaymentNotificationService : NotificationListenerService() {
       "got ₹", "got rs", "paid ₹", "paid rs",
       "payment of", "money received", "upi credit", "cr."
     )
-    private val AMOUNT_PATTERN = Pattern.compile("(?:₹|Rs\\\\.?|INR)\\\\s*([0-9,]+(?:\\\\.[0-9]{1,2})?)", Pattern.CASE_INSENSITIVE)
-    private val SENDER_PATTERN = Pattern.compile("(?:from|by)\\\\s+([A-Za-z0-9 ._-]{2,40})", Pattern.CASE_INSENSITIVE)
+    private val AMOUNT_PATTERN = Pattern.compile("(?:₹|Rs\\\\.?|INR)[\\\\s\\\\u00A0]*([0-9,]+(?:\\\\.[0-9]{1,2})?)", Pattern.CASE_INSENSITIVE)
+    private val FALLBACK_AMOUNT_PATTERN = Pattern.compile("(?:received|credited|paid you)[\\\\s\\\\u00A0]+([0-9,]+(?:\\\\.[0-9]{1,2})?)", Pattern.CASE_INSENSITIVE)
+    private val SENDER_PATTERN = Pattern.compile("(?:from|by)[\\\\s\\\\u00A0]+([A-Za-z0-9 ._-]{2,40})", Pattern.CASE_INSENSITIVE)
 
     fun makeDedupeKey(app: String, amount: String, payerName: String): String {
       val normPayer = payerName.trim().lowercase().replace(Regex("\\\\s+"), " ")
@@ -97,7 +98,12 @@ class PaymentNotificationService : NotificationListenerService() {
     if (sbn == null) return
     val appLabel = SUPPORTED_PACKAGES[sbn.packageName] ?: return
 
-    val extras = sbn.notification?.extras ?: return
+    val notif = sbn.notification ?: return
+    // Ignore ongoing service notifications (e.g. PhonePe Business soundbox/foreground) & group summaries
+    if ((notif.flags and Notification.FLAG_ONGOING_EVENT) != 0) return
+    if ((notif.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
+
+    val extras = notif.extras ?: return
     val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim() ?: ""
     val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim() ?: ""
     val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()?.trim() ?: ""
@@ -137,18 +143,28 @@ class PaymentNotificationService : NotificationListenerService() {
       return
     }
 
-    // 2. Try parsing ₹ amount
+    // 2. Try parsing ₹ amount (or fallback amount after received/credited keyword)
     val amountMatcher = AMOUNT_PATTERN.matcher(combined)
+    val fallbackMatcher = FALLBACK_AMOUNT_PATTERN.matcher(combined)
     val hasReceivedKeyword = RECEIVED_KEYWORDS.any { lower.contains(it) }
 
-    if (!amountMatcher.find()) {
+    val matchedAmountStr = when {
+      amountMatcher.find() -> amountMatcher.group(1)
+      fallbackMatcher.find() -> fallbackMatcher.group(1)
+      else -> null
+    }
+
+    if (matchedAmountStr == null) {
       // For SMS apps, do not surface non-payment chat messages
       if (isSmsApp) return
-      // Silent parse failure guard: surface notification if payment-like or hidden details
-      if (combined.isEmpty() || hasReceivedKeyword || lower.contains("payment") || lower.contains("notification")) {
+      // Silent parse failure guard: surface only if received-keyword or hidden content (deduped 90s)
+      if (combined.isEmpty() || hasReceivedKeyword || lower.contains("hidden")) {
+        val unclearKey = makeDedupeKey(appLabel, "UNCLEAR", "")
+        if (isDuplicateWithinWindow(applicationContext, unclearKey, now)) return
         val unclearRecord = JSONObject().apply {
           put("id", UUID.randomUUID().toString())
           put("status", "UNCLEAR_AMOUNT")
+          put("dedupeKey", unclearKey)
           put("app", appLabel)
           put("amount", "")
           put("payerName", "")
@@ -163,7 +179,7 @@ class PaymentNotificationService : NotificationListenerService() {
 
     if (!hasReceivedKeyword) return
 
-    val rawAmount = amountMatcher.group(1)?.replace(",", "") ?: return
+    val rawAmount = matchedAmountStr.replace(",", "")
     val amountVal = rawAmount.toDoubleOrNull() ?: return
     if (amountVal <= 0.0) return
 
