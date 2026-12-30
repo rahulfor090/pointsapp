@@ -98,6 +98,7 @@ const updateShopSettingsSchema = z.object({
   allowProductRedemption: z.boolean().optional(),
   allowDiscountRedemption: z.boolean().optional(),
   whatsappNotificationsEnabled: z.boolean().optional(),
+  pointsExpiryDays: z.number().int().min(0).max(3650).optional(),
 });
 
 const createCustomerSchema = z.object({

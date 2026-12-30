@@ -147,6 +147,9 @@ export const TRANSLATIONS = {
     searchContactsPlaceholder: 'Search contact name or mobile...',
     contactsPermDenied: 'Contacts permission is required to pick a customer number.',
     noContactsFound: 'No matching 10-digit Indian mobile contacts found.',
+    pointsExpiryLabel: 'Points Expiry (Inactivity)',
+    expiryNever: 'Never',
+    expireNowBtn: 'Expire Inactive Points Now',
   },
 
   hi: {
@@ -297,5 +300,8 @@ export const TRANSLATIONS = {
     searchContactsPlaceholder: 'नाम या मोबाइल नंबर खोजें...',
     contactsPermDenied: 'ग्राहक का नंबर चुनने के लिए कॉन्टैक्ट्स की अनुमति आवश्यक है।',
     noContactsFound: 'कोई 10-अंकीय भारतीय मोबाइल नंबर नहीं मिला।',
+    pointsExpiryLabel: 'पॉइंट्स की वैधता (एक्सपायरी)',
+    expiryNever: 'कभी नहीं',
+    expireNowBtn: 'एक्सपायर पॉइंट्स अभी हटाएं',
   },
 };

@@ -1,5 +1,6 @@
 const express = require('express');
 const shopService = require('../services/shop.service');
+const expiryService = require('../services/expiry.service');
 const { validate } = require('../middleware/validate');
 const { authenticateShopkeeper, requireVerifiedShop } = require('../middleware/auth');
 const { updateShopProfileSchema, updateShopSettingsSchema } = require('../validators/schemas');
@@ -59,5 +60,18 @@ router.put(
     }
   }
 );
+
+router.post('/expire-points', requireVerifiedShop, async (req, res, next) => {
+  try {
+    const result = await expiryService.expireInactiveShopPoints({
+      shopId: req.auth.shopId,
+      userId: req.auth.userId,
+      ipAddress: req.ip,
+    });
+    return sendSuccess(res, result, 'Expired inactive loyalty balances');
+  } catch (err) {
+    return next(err);
+  }
+});
 
 module.exports = router;

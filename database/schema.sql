@@ -185,6 +185,7 @@ CREATE TABLE IF NOT EXISTS shop_settings (
   allow_product_redemption TINYINT(1) NOT NULL DEFAULT 1,
   allow_discount_redemption TINYINT(1) NOT NULL DEFAULT 1,
   whatsapp_notifications_enabled TINYINT(1) NOT NULL DEFAULT 0,
+  points_expiry_days INT UNSIGNED NOT NULL DEFAULT 0,
   updated_by_user_id BIGINT UNSIGNED NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

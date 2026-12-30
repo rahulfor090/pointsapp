@@ -8,9 +8,11 @@ async function getShopProfile(shopId) {
     `SELECT s.id, s.shop_code, s.shop_name, s.category, s.account_status, s.verification_status,
             s.verified_at, s.created_at,
             p.owner_name, p.mobile_number, p.whatsapp_number, p.email,
-            p.address_line, p.village, p.district, p.state, p.pin_code, p.shop_description
+            p.address_line, p.village, p.district, p.state, p.pin_code, p.shop_description,
+            COALESCE(st.points_expiry_days, 0) AS points_expiry_days
      FROM shops s
      JOIN shopkeeper_profiles p ON p.shop_id = s.id
+     LEFT JOIN shop_settings st ON st.shop_id = s.id
      WHERE s.id = ? AND s.deleted_at IS NULL
      LIMIT 1`,
     [shopId]
@@ -81,7 +83,7 @@ async function getShopSettings(shopId) {
     `SELECT shop_id, default_loyalty_percentage, rounding_policy,
             min_transaction_amount, min_redemption_amount,
             allow_product_redemption, allow_discount_redemption,
-            whatsapp_notifications_enabled, updated_at
+            whatsapp_notifications_enabled, points_expiry_days, updated_at
      FROM shop_settings
      WHERE shop_id = ?
      LIMIT 1`,
@@ -105,6 +107,7 @@ async function updateShopSettings(shopId, userId, payload, ipAddress = null) {
            allow_product_redemption = COALESCE(?, allow_product_redemption),
            allow_discount_redemption = COALESCE(?, allow_discount_redemption),
            whatsapp_notifications_enabled = COALESCE(?, whatsapp_notifications_enabled),
+           points_expiry_days = COALESCE(?, points_expiry_days),
            updated_by_user_id = ?
        WHERE shop_id = ?`,
       [
@@ -115,6 +118,7 @@ async function updateShopSettings(shopId, userId, payload, ipAddress = null) {
         payload.allowProductRedemption !== undefined ? (payload.allowProductRedemption ? 1 : 0) : null,
         payload.allowDiscountRedemption !== undefined ? (payload.allowDiscountRedemption ? 1 : 0) : null,
         payload.whatsappNotificationsEnabled !== undefined ? (payload.whatsappNotificationsEnabled ? 1 : 0) : null,
+        payload.pointsExpiryDays !== undefined ? payload.pointsExpiryDays : null,
         userId,
         shopId,
       ]

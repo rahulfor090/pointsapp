@@ -1,13 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, ScrollView, Switch, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, Switch, TouchableOpacity, StyleSheet, Alert } from 'react-native';
 import apiClient, { getApiErrorMessage } from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
-import { AppInput, ErrorBanner, PrimaryButton } from '../../components/UI';
+import { AppInput, ErrorBanner, PrimaryButton, SecondaryButton } from '../../components/UI';
 import { COLORS } from '../../theme/colors';
 
 const ROUNDING_OPTIONS = ['HALF_UP', 'FLOOR', 'CEIL', 'NONE'];
+const EXPIRY_OPTIONS = [0, 90, 180, 365];
 
 export default function ShopSettingsScreen() {
+  const { refreshProfile } = useAuth();
   const { language, setLanguage, t } = useLanguage();
   const [defaultPct, setDefaultPct] = useState('5.00');
   const [roundingPolicy, setRoundingPolicy] = useState('HALF_UP');
@@ -16,6 +19,7 @@ export default function ShopSettingsScreen() {
   const [allowProduct, setAllowProduct] = useState(true);
   const [allowDiscount, setAllowDiscount] = useState(true);
   const [whatsappAlerts, setWhatsappAlerts] = useState(false);
+  const [pointsExpiryDays, setPointsExpiryDays] = useState(0);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -33,6 +37,7 @@ export default function ShopSettingsScreen() {
         setAllowProduct(Boolean(s.allow_product_redemption));
         setAllowDiscount(Boolean(s.allow_discount_redemption));
         setWhatsappAlerts(Boolean(s.whatsapp_notifications_enabled));
+        setPointsExpiryDays(Number(s.points_expiry_days || 0));
       })
       .catch((err) => setError(getApiErrorMessage(err)));
   }, []);
@@ -50,7 +55,9 @@ export default function ShopSettingsScreen() {
         allowProductRedemption: allowProduct,
         allowDiscountRedemption: allowDiscount,
         whatsappNotificationsEnabled: whatsappAlerts,
+        pointsExpiryDays,
       });
+      await refreshProfile();
       setSavedMsg(t('settingsSavedMsg'));
     } catch (err) {
       setError(getApiErrorMessage(err));
@@ -134,7 +141,41 @@ export default function ShopSettingsScreen() {
         <Switch value={whatsappAlerts} onValueChange={setWhatsappAlerts} />
       </View>
 
+      <Text style={[styles.label, { marginTop: 8 }]}>{t('pointsExpiryLabel')}</Text>
+      <View style={styles.chipRow}>
+        {EXPIRY_OPTIONS.map((days) => (
+          <TouchableOpacity
+            key={days}
+            style={[styles.chip, pointsExpiryDays === days && styles.chipActive]}
+            onPress={() => setPointsExpiryDays(days)}
+          >
+            <Text style={[styles.chipText, pointsExpiryDays === days && styles.chipTextActive]}>
+              {days === 0 ? t('expiryNever') : `${days} ${t('daysUnit')}`}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
       <PrimaryButton title={t('saveSettingsBtn')} onPress={handleSave} loading={loading} style={{ marginTop: 12 }} />
+
+      {pointsExpiryDays > 0 ? (
+        <SecondaryButton
+          title={t('expireNowBtn')}
+          onPress={async () => {
+            try {
+              const res = await apiClient.post('/shop/expire-points');
+              const d = res.data.data;
+              Alert.alert(
+                'Points Expiry',
+                `Expired ${d.expiredCount} inactive customer balance(s) (Total: ₹${d.totalExpiredPoints}).`
+              );
+            } catch (err) {
+              setError(getApiErrorMessage(err));
+            }
+          }}
+          style={{ marginTop: 10 }}
+        />
+      ) : null}
     </ScrollView>
   );
 }

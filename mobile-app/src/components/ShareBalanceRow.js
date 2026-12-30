@@ -32,6 +32,7 @@ export default function ShareBalanceRow({
     availableBalance,
     reference,
     language,
+    pointsExpiryDays: Number(shopProfile?.points_expiry_days || 0),
   });
 
   return (
