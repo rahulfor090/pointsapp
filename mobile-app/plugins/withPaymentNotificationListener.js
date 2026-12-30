@@ -11,7 +11,10 @@ const PACKAGE_NAME = 'com.itfosters.points';
 const PAYMENT_NOTIFICATION_SERVICE_KT = `package ${PACKAGE_NAME}
 
 import android.app.Notification
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.os.Build
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import org.json.JSONArray
@@ -25,6 +28,7 @@ class PaymentNotificationService : NotificationListenerService() {
     const val PREFS_NAME = "pp_upi_listener_prefs"
     const val KEY_PENDING = "pending_payments"
     const val KEY_CONSUMED = "consumed_dedupe_keys"
+    const val KEY_DEBUG_LOGS = "debug_notification_logs"
 
     const val DEDUPE_WINDOW_MS = 90_000L          // 90 seconds
     const val CAPTURE_TTL_MS = 18L * 60 * 60 * 1000 // 18 hours
@@ -33,11 +37,13 @@ class PaymentNotificationService : NotificationListenerService() {
       "com.phonepe.app" to "PhonePe",
       "com.phonepe.app.merchant" to "PhonePe Business",
       "com.phonepe.app.business" to "PhonePe Business",
+      "com.phonepe.business" to "PhonePe Business",
       "com.google.android.apps.nbu.paisa.user" to "Google Pay",
       "com.google.android.apps.nbu.paisa.merchant" to "GPay Business",
       "net.one97.paytm" to "Paytm",
       "com.paytm.merchants" to "Paytm Business",
       "com.bharatpe.app" to "BharatPe",
+      "com.bharatpe.merchant" to "BharatPe",
       "in.org.npci.upiapp" to "BHIM",
       "in.amazon.mShop.android.shopping" to "Amazon Pay",
       "com.dreamplug.androidapp" to "CRED",
@@ -48,7 +54,9 @@ class PaymentNotificationService : NotificationListenerService() {
       "com.samsung.android.messaging" to "Bank SMS",
       "com.android.mms" to "Bank SMS",
       "com.xiaomi.mms" to "Bank SMS",
-      "com.oneplus.mms" to "Bank SMS"
+      "com.oneplus.mms" to "Bank SMS",
+      "com.oplus.mms" to "Bank SMS",
+      "com.coloros.mms" to "Bank SMS"
     )
 
     private val SMS_PACKAGES = setOf(
@@ -56,7 +64,9 @@ class PaymentNotificationService : NotificationListenerService() {
       "com.samsung.android.messaging",
       "com.android.mms",
       "com.xiaomi.mms",
-      "com.oneplus.mms"
+      "com.oneplus.mms",
+      "com.oplus.mms",
+      "com.coloros.mms"
     )
 
     // Blocklist checked BEFORE amount/received parsing
@@ -95,6 +105,19 @@ class PaymentNotificationService : NotificationListenerService() {
     }
   }
 
+  override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    return START_STICKY
+  }
+
+  override fun onListenerDisconnected() {
+    super.onListenerDisconnected()
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+      try {
+        requestRebind(ComponentName(this, PaymentNotificationService::class.java))
+      } catch (_: Exception) {}
+    }
+  }
+
   override fun onNotificationPosted(sbn: StatusBarNotification?) {
     if (sbn == null) return
     val appLabel = SUPPORTED_PACKAGES[sbn.packageName] ?: return
@@ -120,6 +143,8 @@ class PaymentNotificationService : NotificationListenerService() {
       .joinToString(" ")
     val now = System.currentTimeMillis()
     val isSmsApp = SMS_PACKAGES.contains(sbn.packageName)
+
+    saveDebugLog(applicationContext, "\${sbn.packageName}: \${combined.take(160)}")
 
     // 1. Blocklist check BEFORE parsing amount/credit
     val lower = combined.lowercase()
@@ -178,7 +203,8 @@ class PaymentNotificationService : NotificationListenerService() {
       return
     }
 
-    if (!hasReceivedKeyword) return
+    // For SMS apps, require a received/credit keyword; for dedicated UPI apps, any ₹ amount not on blocklist is captured
+    if (isSmsApp && !hasReceivedKeyword) return
 
     val rawAmount = matchedAmountStr.replace(",", "")
     val amountVal = rawAmount.toDoubleOrNull() ?: return
@@ -253,6 +279,18 @@ class PaymentNotificationService : NotificationListenerService() {
     }
     prefs.edit().putString(KEY_PENDING, updated.toString()).apply()
   }
+
+  private fun saveDebugLog(context: Context, entry: String) {
+    val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    val raw = prefs.getString(KEY_DEBUG_LOGS, "[]") ?: "[]"
+    val arr = try { JSONArray(raw) } catch (_: Exception) { JSONArray() }
+    val updated = JSONArray()
+    updated.put(entry)
+    for (i in 0 until minOf(arr.length(), 4)) {
+      updated.put(arr.getString(i))
+    }
+    prefs.edit().putString(KEY_DEBUG_LOGS, updated.toString()).apply()
+  }
 }
 `;
 
@@ -310,9 +348,36 @@ class UpiListenerModule(private val reactContext: ReactApplicationContext) :
   fun isPermissionGranted(promise: Promise) {
     try {
       val enabledPackages = NotificationManagerCompat.getEnabledListenerPackages(reactContext)
-      promise.resolve(enabledPackages.contains(reactContext.packageName))
+      val granted = enabledPackages.contains(reactContext.packageName)
+      if (granted && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
+        try {
+          android.service.notification.NotificationListenerService.requestRebind(
+            android.content.ComponentName(reactContext, PaymentNotificationService::class.java)
+          )
+        } catch (_: Exception) {}
+      }
+      promise.resolve(granted)
     } catch (e: Exception) {
       promise.resolve(false)
+    }
+  }
+
+  @ReactMethod
+  fun getDebugLogs(promise: Promise) {
+    try {
+      val prefs = reactContext.getSharedPreferences(
+        PaymentNotificationService.PREFS_NAME,
+        Context.MODE_PRIVATE
+      )
+      val raw = prefs.getString(PaymentNotificationService.KEY_DEBUG_LOGS, "[]") ?: "[]"
+      val arr = JSONArray(raw)
+      val list = Arguments.createArray()
+      for (i in 0 until arr.length()) {
+        list.pushString(arr.getString(i))
+      }
+      promise.resolve(list)
+    } catch (e: Exception) {
+      promise.resolve(Arguments.createArray())
     }
   }
 
@@ -512,6 +577,7 @@ function withPaymentNotificationListener(config) {
           'android:label': 'Prince Points Payment Reader',
           'android:permission': 'android.permission.BIND_NOTIFICATION_LISTENER_SERVICE',
           'android:exported': 'true',
+          'android:stopWithTask': 'false',
         },
         'intent-filter': [
           {

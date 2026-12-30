@@ -83,6 +83,16 @@ export async function simulateTestCapture() {
   }
 }
 
+export async function getDebugNotificationLogs() {
+  if (!isNativeListenerAvailable() || !UpiListenerModule.getDebugLogs) return [];
+  try {
+    const logs = await UpiListenerModule.getDebugLogs();
+    return Array.isArray(logs) ? logs : [];
+  } catch {
+    return [];
+  }
+}
+
 export function subscribeToCapturedPayments(callback) {
   if (!isNativeListenerAvailable()) return () => {};
   const sub = DeviceEventEmitter.addListener('onUpiPaymentCaptured', callback);

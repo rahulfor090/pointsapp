@@ -4,6 +4,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { PrimaryButton, SecondaryButton } from '../../components/UI';
 import { COLORS } from '../../theme/colors';
 import {
+  getDebugNotificationLogs,
   getDeviceManufacturer,
   isBatteryOptimizationIgnored,
   isNotificationPermissionGranted,
@@ -54,16 +55,19 @@ export default function AutoCaptureSetupScreen() {
   const [notifGranted, setNotifGranted] = useState(false);
   const [batteryIgnored, setBatteryIgnored] = useState(false);
   const [manufacturer, setManufacturer] = useState('Android');
+  const [debugLogs, setDebugLogs] = useState([]);
 
   const refreshStatus = useCallback(async () => {
-    const [n, b, m] = await Promise.all([
+    const [n, b, m, logs] = await Promise.all([
       isNotificationPermissionGranted(),
       isBatteryOptimizationIgnored(),
       getDeviceManufacturer(),
+      getDebugNotificationLogs(),
     ]);
     setNotifGranted(n);
     setBatteryIgnored(b);
     setManufacturer(m || 'Android');
+    setDebugLogs(logs);
   }, []);
 
   useFocusEffect(
@@ -121,7 +125,21 @@ export default function AutoCaptureSetupScreen() {
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.title}>4. Phone Brand Autostart ({manufacturer})</Text>
+        <Text style={styles.title}>4. Recent UPI / SMS Notifications Seen</Text>
+        <Text style={styles.desc}>
+          If empty after a payment, ColorOS/Android is still blocking Notification Access.
+        </Text>
+        {debugLogs.length === 0 ? (
+          <Text style={styles.guideStep}>No UPI/SMS notifications captured yet.</Text>
+        ) : (
+          debugLogs.map((log, idx) => (
+            <Text key={idx} style={styles.guideStep}>• {log}</Text>
+          ))
+        )}
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.title}>5. Phone Brand Autostart ({manufacturer})</Text>
         <Text style={styles.desc}>
           Indian phones aggressively stop background listeners unless Autostart is enabled:
         </Text>
