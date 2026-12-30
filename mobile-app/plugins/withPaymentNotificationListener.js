@@ -83,6 +83,7 @@ class PaymentNotificationService : NotificationListenerService() {
       "payment of", "money received", "upi credit", "cr."
     )
     private val AMOUNT_PATTERN = Pattern.compile("(?:₹|Rs\\\\.?|INR)[\\\\s\\\\u00A0]*([0-9,]+(?:\\\\.[0-9]{1,2})?)", Pattern.CASE_INSENSITIVE)
+    private val SUFFIX_AMOUNT_PATTERN = Pattern.compile("([0-9,]+(?:\\\\.[0-9]{1,2})?)[\\\\s\\\\u00A0]*(?:₹|Rs\\\\.?|INR|/-)", Pattern.CASE_INSENSITIVE)
     private val FALLBACK_AMOUNT_PATTERN = Pattern.compile("(?:received|credited|paid you)[\\\\s\\\\u00A0]+([0-9,]+(?:\\\\.[0-9]{1,2})?)", Pattern.CASE_INSENSITIVE)
     private val SENDER_PATTERN = Pattern.compile("(?:from|by)[\\\\s\\\\u00A0]+([A-Za-z0-9 ._-]{2,40})", Pattern.CASE_INSENSITIVE)
     private val MOBILE_VPA_PATTERN = Pattern.compile("(?<![0-9])([6-9][0-9]{9})(?=@)")
@@ -169,13 +170,15 @@ class PaymentNotificationService : NotificationListenerService() {
       return
     }
 
-    // 2. Try parsing ₹ amount (or fallback amount after received/credited keyword)
+    // 2. Try parsing ₹ amount (or suffix ₹/Rs/INR or fallback amount after received/credited keyword)
     val amountMatcher = AMOUNT_PATTERN.matcher(combined)
+    val suffixMatcher = SUFFIX_AMOUNT_PATTERN.matcher(combined)
     val fallbackMatcher = FALLBACK_AMOUNT_PATTERN.matcher(combined)
     val hasReceivedKeyword = RECEIVED_KEYWORDS.any { lower.contains(it) }
 
     val matchedAmountStr = when {
       amountMatcher.find() -> amountMatcher.group(1)
+      suffixMatcher.find() -> suffixMatcher.group(1)
       fallbackMatcher.find() -> fallbackMatcher.group(1)
       else -> null
     }

@@ -47,6 +47,19 @@ export default function AddTransactionScreen({ route, navigation }) {
   const [successData, setSuccessData] = useState(null);
   const [contactsOpen, setContactsOpen] = useState(false);
 
+  // Sync params if AddTransactionScreen is already mounted when Quick-Add popup navigates here
+  useEffect(() => {
+    if (!capturedPaymentId) return;
+    setSelectedCustomerId(null);
+    setMobileNumber(prefillMobile);
+    setCustomerName(prefillName);
+    setPurchaseAmount(prefillAmount);
+    setNotes(prefillNotes);
+    setIdempotencyKey(`upi-${capturedPaymentId}`);
+    setSuccessData(null);
+    setError('');
+  }, [capturedPaymentId, prefillAmount, prefillMobile, prefillName, prefillNotes]);
+
   useEffect(() => {
     apiClient
       .get('/shop/settings')
