@@ -25,6 +25,9 @@ import java.util.regex.Pattern
 class PaymentNotificationService : NotificationListenerService() {
 
   companion object {
+    @Volatile
+    var isServiceConnected: Boolean = false
+
     const val PREFS_NAME = "pp_upi_listener_prefs"
     const val KEY_PENDING = "pending_payments"
     const val KEY_CONSUMED = "consumed_dedupe_keys"
@@ -110,8 +113,16 @@ class PaymentNotificationService : NotificationListenerService() {
     return START_STICKY
   }
 
+  override fun onListenerConnected() {
+    super.onListenerConnected()
+    isServiceConnected = true
+    saveDebugLog(applicationContext, "SERVICE: Listener connected & ready")
+  }
+
   override fun onListenerDisconnected() {
     super.onListenerDisconnected()
+    isServiceConnected = false
+    saveDebugLog(applicationContext, "SERVICE: Listener disconnected, requesting rebind")
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
       try {
         requestRebind(ComponentName(this, PaymentNotificationService::class.java))
@@ -121,7 +132,7 @@ class PaymentNotificationService : NotificationListenerService() {
 
   override fun onNotificationPosted(sbn: StatusBarNotification?) {
     if (sbn == null) return
-    val appLabel = SUPPORTED_PACKAGES[sbn.packageName] ?: return
+    if (sbn.packageName == applicationContext.packageName) return
 
     val notif = sbn.notification ?: return
     // Ignore ongoing service notifications (e.g. PhonePe Business soundbox/foreground) & group summaries
@@ -142,13 +153,22 @@ class PaymentNotificationService : NotificationListenerService() {
       .filter { it.isNotEmpty() }
       .distinct()
       .joinToString(" ")
+    val lower = combined.lowercase()
+
+    val appLabel = SUPPORTED_PACKAGES[sbn.packageName]
+    if (appLabel == null) {
+      if (lower.contains("₹") || lower.contains("rs.") || lower.contains("inr") ||
+          (lower.contains("upi") && (lower.contains("received") || lower.contains("credited")))) {
+        saveDebugLog(applicationContext, "UNSUPPORTED_PKG (\${sbn.packageName}): \${combined.take(120)}")
+      }
+      return
+    }
     val now = System.currentTimeMillis()
     val isSmsApp = SMS_PACKAGES.contains(sbn.packageName)
 
     saveDebugLog(applicationContext, "\${sbn.packageName}: \${combined.take(160)}")
 
     // 1. Blocklist check BEFORE parsing amount/credit
-    val lower = combined.lowercase()
     if (BLOCKLIST_KEYWORDS.any { lower.contains(it) }) {
       // Ignore normal outgoing/debit SMS notifications to reduce noise
       if (isSmsApp) return
@@ -299,12 +319,16 @@ class PaymentNotificationService : NotificationListenerService() {
 
 const UPI_LISTENER_MODULE_KT = `package ${PACKAGE_NAME}
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
+import android.service.notification.NotificationListenerService
 import androidx.core.app.NotificationManagerCompat
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
@@ -362,6 +386,61 @@ class UpiListenerModule(private val reactContext: ReactApplicationContext) :
       promise.resolve(granted)
     } catch (e: Exception) {
       promise.resolve(false)
+    }
+  }
+
+  @ReactMethod
+  fun runDiagnosticsAndFix(promise: Promise) {
+    try {
+      val enabledPackages = NotificationManagerCompat.getEnabledListenerPackages(reactContext)
+      val permissionGranted = enabledPackages.contains(reactContext.packageName)
+      val initiallyConnected = PaymentNotificationService.isServiceConnected
+      val pm = reactContext.getSystemService(Context.POWER_SERVICE) as PowerManager
+      val batteryIgnored = pm.isIgnoringBatteryOptimizations(reactContext.packageName)
+
+      val prefs = reactContext.getSharedPreferences(
+        PaymentNotificationService.PREFS_NAME,
+        Context.MODE_PRIVATE
+      )
+      val pendingRaw = prefs.getString(PaymentNotificationService.KEY_PENDING, "[]") ?: "[]"
+      val pendingCount = try { JSONArray(pendingRaw).length() } catch (_: Exception) { 0 }
+
+      fun buildReport(connected: Boolean, rebindAttempted: Boolean, rebindSucceeded: Boolean) {
+        val logsRaw = prefs.getString(PaymentNotificationService.KEY_DEBUG_LOGS, "[]") ?: "[]"
+        val logsArr = try { JSONArray(logsRaw) } catch (_: Exception) { JSONArray() }
+        val logsList = Arguments.createArray()
+        for (i in 0 until logsArr.length()) {
+          logsList.pushString(logsArr.optString(i))
+        }
+        val map = Arguments.createMap().apply {
+          putBoolean("permissionGranted", permissionGranted)
+          putBoolean("serviceConnected", connected)
+          putBoolean("rebindAttempted", rebindAttempted)
+          putBoolean("rebindSucceeded", rebindSucceeded)
+          putBoolean("batteryIgnored", batteryIgnored)
+          putString("manufacturer", Build.MANUFACTURER ?: "Android")
+          putInt("sdkInt", Build.VERSION.SDK_INT)
+          putInt("pendingCount", pendingCount)
+          putArray("debugLogs", logsList)
+        }
+        promise.resolve(map)
+      }
+
+      if (permissionGranted && !initiallyConnected && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+        try {
+          NotificationListenerService.requestRebind(
+            ComponentName(reactContext, PaymentNotificationService::class.java)
+          )
+        } catch (_: Exception) {}
+        Handler(Looper.getMainLooper()).postDelayed({
+          val nowConnected = PaymentNotificationService.isServiceConnected
+          buildReport(nowConnected, true, nowConnected)
+        }, 650L)
+      } else {
+        buildReport(initiallyConnected, false, initiallyConnected)
+      }
+    } catch (e: Exception) {
+      promise.reject("DIAGNOSTICS_ERROR", e.message, e)
     }
   }
 
@@ -540,6 +619,31 @@ class UpiListenerModule(private val reactContext: ReactApplicationContext) :
 }
 `;
 
+const PACKAGE_REPLACED_RECEIVER_KT = `package ${PACKAGE_NAME}
+
+import android.content.BroadcastReceiver
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.service.notification.NotificationListenerService
+import androidx.core.app.NotificationManagerCompat
+
+class PackageReplacedReceiver : BroadcastReceiver() {
+  override fun onReceive(context: Context, intent: Intent?) {
+    if (intent?.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+    try {
+      val enabled = NotificationManagerCompat.getEnabledListenerPackages(context)
+      if (enabled.contains(context.packageName) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+        NotificationListenerService.requestRebind(
+          ComponentName(context, PaymentNotificationService::class.java)
+        )
+      }
+    } catch (_: Exception) {}
+  }
+}
+`;
+
 const UPI_LISTENER_PACKAGE_KT = `package ${PACKAGE_NAME}
 
 import com.facebook.react.ReactPackage
@@ -595,6 +699,28 @@ function withPaymentNotificationListener(config) {
         ],
       });
     }
+
+    app.receiver = app.receiver || [];
+    const receiverName = `${PACKAGE_NAME}.PackageReplacedReceiver`;
+    if (!app.receiver.some((r) => r.$?.['android:name'] === receiverName)) {
+      app.receiver.push({
+        $: {
+          'android:name': receiverName,
+          'android:exported': 'false',
+        },
+        'intent-filter': [
+          {
+            action: [
+              {
+                $: {
+                  'android:name': 'android.intent.action.MY_PACKAGE_REPLACED',
+                },
+              },
+            ],
+          },
+        ],
+      });
+    }
     return cfg;
   });
 
@@ -627,6 +753,10 @@ function withPaymentNotificationListener(config) {
       );
       fs.writeFileSync(path.join(targetDir, 'UpiListenerModule.kt'), UPI_LISTENER_MODULE_KT);
       fs.writeFileSync(path.join(targetDir, 'UpiListenerPackage.kt'), UPI_LISTENER_PACKAGE_KT);
+      fs.writeFileSync(
+        path.join(targetDir, 'PackageReplacedReceiver.kt'),
+        PACKAGE_REPLACED_RECEIVER_KT
+      );
       return cfg;
     },
   ]);

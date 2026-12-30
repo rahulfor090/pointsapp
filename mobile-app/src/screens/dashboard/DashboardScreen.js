@@ -15,6 +15,7 @@ import {
   isBatteryOptimizationIgnored,
   isNativeListenerAvailable,
   isNotificationPermissionGranted,
+  runAutoCaptureDiagnostics,
   subscribeToCapturedPayments,
 } from '../../services/upiNotificationService';
 
@@ -43,13 +44,14 @@ export default function DashboardScreen({ navigation }) {
 
   const loadCapturedPayments = useCallback(async () => {
     if (!isNativeListenerAvailable()) return;
-    const [granted, batteryOk, pending] = await Promise.all([
-      isNotificationPermissionGranted(),
+    const [diag, batteryOk, pending] = await Promise.all([
+      runAutoCaptureDiagnostics(),
       isBatteryOptimizationIgnored(),
       getPendingCapturedPayments(),
     ]);
-    setListenerGranted(granted);
-    setBatteryIgnored(batteryOk);
+    const active = Boolean(diag?.permissionGranted && diag?.serviceConnected);
+    setListenerGranted(active);
+    setBatteryIgnored(diag?.batteryIgnored ?? batteryOk);
     setCapturedPayments(pending);
   }, []);
 

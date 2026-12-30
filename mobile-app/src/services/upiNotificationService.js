@@ -93,6 +93,37 @@ export async function getDebugNotificationLogs() {
   }
 }
 
+export async function runAutoCaptureDiagnostics() {
+  if (!isNativeListenerAvailable()) {
+    return { available: false };
+  }
+  if (UpiListenerModule.runDiagnosticsAndFix) {
+    try {
+      const report = await UpiListenerModule.runDiagnosticsAndFix();
+      return { available: true, ...report };
+    } catch {
+      // fall through to basic checks
+    }
+  }
+  const [permissionGranted, batteryIgnored, manufacturer, debugLogs] = await Promise.all([
+    isNotificationPermissionGranted(),
+    isBatteryOptimizationIgnored(),
+    getDeviceManufacturer(),
+    getDebugNotificationLogs(),
+  ]);
+  return {
+    available: true,
+    permissionGranted,
+    serviceConnected: permissionGranted,
+    rebindAttempted: false,
+    rebindSucceeded: permissionGranted,
+    batteryIgnored,
+    manufacturer,
+    pendingCount: 0,
+    debugLogs,
+  };
+}
+
 export function subscribeToCapturedPayments(callback) {
   if (!isNativeListenerAvailable()) return () => {};
   const sub = DeviceEventEmitter.addListener('onUpiPaymentCaptured', callback);

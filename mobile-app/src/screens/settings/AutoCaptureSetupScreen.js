@@ -10,6 +10,7 @@ import {
   isNotificationPermissionGranted,
   openNotificationAccessSettings,
   requestIgnoreBatteryOptimizations,
+  runAutoCaptureDiagnostics,
   simulateTestCapture,
 } from '../../services/upiNotificationService';
 
@@ -56,6 +57,8 @@ export default function AutoCaptureSetupScreen() {
   const [batteryIgnored, setBatteryIgnored] = useState(false);
   const [manufacturer, setManufacturer] = useState('Android');
   const [debugLogs, setDebugLogs] = useState([]);
+  const [scanning, setScanning] = useState(false);
+  const [diagReport, setDiagReport] = useState(null);
 
   const refreshStatus = useCallback(async () => {
     const [n, b, m, logs] = await Promise.all([
@@ -68,6 +71,22 @@ export default function AutoCaptureSetupScreen() {
     setBatteryIgnored(b);
     setManufacturer(m || 'Android');
     setDebugLogs(logs);
+  }, []);
+
+  const handleScanAndFix = useCallback(async () => {
+    setScanning(true);
+    try {
+      const report = await runAutoCaptureDiagnostics();
+      setDiagReport(report);
+      if (report?.available) {
+        setNotifGranted(Boolean(report.permissionGranted));
+        setBatteryIgnored(Boolean(report.batteryIgnored));
+        if (report.manufacturer) setManufacturer(report.manufacturer);
+        if (Array.isArray(report.debugLogs)) setDebugLogs(report.debugLogs);
+      }
+    } finally {
+      setScanning(false);
+    }
   }, []);
 
   useFocusEffect(
@@ -85,6 +104,84 @@ export default function AutoCaptureSetupScreen() {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      <View style={[styles.card, styles.diagCard]}>
+        <Text style={styles.title}>Scan & Fix Auto-Capture</Text>
+        <Text style={styles.desc}>
+          Checks permission, live Android service binding (fixes post-update disconnects), battery restrictions, and recent payment alerts.
+        </Text>
+        <PrimaryButton
+          title={scanning ? 'Scanning & Fixing...' : 'Scan & Fix Now'}
+          onPress={handleScanAndFix}
+          loading={scanning}
+        />
+
+        {diagReport ? (
+          <View style={styles.diagBox}>
+            <Text style={styles.diagRow}>
+              • Notification Permission:{' '}
+              <Text style={{ fontWeight: '800', color: diagReport.permissionGranted ? COLORS.success : COLORS.error }}>
+                {diagReport.permissionGranted ? 'Granted' : 'Denied (Root Cause)'}
+              </Text>
+            </Text>
+
+            <Text style={styles.diagRow}>
+              • Service Binding:{' '}
+              <Text style={{ fontWeight: '800', color: diagReport.serviceConnected ? COLORS.success : COLORS.error }}>
+                {diagReport.serviceConnected
+                  ? diagReport.rebindAttempted
+                    ? 'Reconnected Automatically!'
+                    : 'Connected & Listening'
+                  : 'Disconnected (OS unbound after update)'}
+              </Text>
+            </Text>
+
+            <Text style={styles.diagRow}>
+              • Battery Optimization:{' '}
+              <Text style={{ fontWeight: '800', color: diagReport.batteryIgnored ? COLORS.success : COLORS.warning }}>
+                {diagReport.batteryIgnored ? 'Unrestricted' : 'Optimized (May Kill Listener)'}
+              </Text>
+            </Text>
+
+            <Text style={styles.diagRow}>
+              • Captured Logs Seen:{' '}
+              <Text style={{ fontWeight: '800', color: COLORS.text }}>
+                {Array.isArray(diagReport.debugLogs) ? diagReport.debugLogs.length : 0}
+              </Text>
+            </Text>
+
+            {!diagReport.permissionGranted ? (
+              <View style={styles.fixBtnWrap}>
+                <PrimaryButton
+                  title="Fix: Enable Notification Access"
+                  onPress={openNotificationAccessSettings}
+                />
+              </View>
+            ) : !diagReport.serviceConnected ? (
+              <View style={styles.fixBtnWrap}>
+                <Text style={styles.fixHint}>
+                  Android blocked auto-rebind. Tap below, turn "Prince Points Payment Reader" OFF then ON again:
+                </Text>
+                <PrimaryButton
+                  title="Fix: Toggle Notification Access OFF → ON"
+                  onPress={openNotificationAccessSettings}
+                />
+              </View>
+            ) : !diagReport.batteryIgnored ? (
+              <View style={styles.fixBtnWrap}>
+                <SecondaryButton
+                  title="Fix: Allow Unrestricted Battery"
+                  onPress={requestIgnoreBatteryOptimizations}
+                />
+              </View>
+            ) : (
+              <Text style={styles.allGoodText}>
+                All checks passed! If a payment still does not appear, send ₹1 UPI and check Section 4 below for UNSUPPORTED_PKG logs.
+              </Text>
+            )}
+          </View>
+        ) : null}
+      </View>
+
       <View style={styles.card}>
         <Text style={styles.title}>1. Notification Access</Text>
         <Text style={[styles.status, { color: notifGranted ? COLORS.success : COLORS.error }]}>
@@ -178,4 +275,17 @@ const styles = StyleSheet.create({
   },
   guideTitle: { fontSize: 14, fontWeight: '800', color: COLORS.text, marginBottom: 4 },
   guideStep: { fontSize: 12, color: COLORS.textMuted, lineHeight: 18 },
+  diagCard: { borderColor: COLORS.primary, borderWidth: 1.5 },
+  diagBox: {
+    marginTop: 14,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: COLORS.background,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  diagRow: { fontSize: 13, color: COLORS.text, lineHeight: 21 },
+  fixBtnWrap: { marginTop: 10 },
+  fixHint: { fontSize: 12, color: COLORS.error, fontWeight: '700', marginBottom: 8, lineHeight: 17 },
+  allGoodText: { marginTop: 8, fontSize: 12, color: COLORS.success, fontWeight: '700', lineHeight: 17 },
 });
