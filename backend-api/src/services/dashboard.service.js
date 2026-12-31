@@ -186,10 +186,147 @@ async function getInactiveCustomers(shopId, { days = 30, limit = 50 } = {}) {
   return { days: safeDays, items: rows };
 }
 
+async function getAiInsights(shopId) {
+  const pool = getPool();
+
+  const [weekRows] = await pool.query(
+    `SELECT DATE_FORMAT(transaction_at, '%Y-%m-%d') AS date_key,
+            DATE_FORMAT(transaction_at, '%a') AS day_label,
+            COUNT(*) AS tx_count,
+            COALESCE(SUM(purchase_amount), 0.00) AS total_sales
+     FROM transactions
+     WHERE shop_id = ? AND transaction_at >= DATE_SUB(CURDATE(), INTERVAL 6 DAY)
+     GROUP BY date_key, day_label
+     ORDER BY date_key ASC`,
+    [shopId]
+  );
+
+  const byDate = new Map();
+  for (const r of weekRows) {
+    byDate.set(r.date_key, {
+      dateKey: r.date_key,
+      dayLabel: r.day_label,
+      txCount: Number(r.tx_count || 0),
+      sales: Number(r.total_sales || 0),
+    });
+  }
+
+  const dailySeries = [];
+  const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() - i);
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    const key = `${yyyy}-${mm}-${dd}`;
+    const existing = byDate.get(key);
+    dailySeries.push(
+      existing || {
+        dateKey: key,
+        dayLabel: dayNames[d.getDay()],
+        txCount: 0,
+        sales: 0,
+      }
+    );
+  }
+
+  const prev6 = dailySeries.slice(0, 6);
+  const avgPrev6 = prev6.reduce((s, d) => s + d.sales, 0) / 6;
+  const todaySales = dailySeries[6].sales;
+  const trendPct = avgPrev6 > 0 ? Math.round(((todaySales - avgPrev6) / avgPrev6) * 100) : null;
+
+  const [[peakRow]] = await pool.query(
+    `SELECT HOUR(transaction_at) AS peak_hour, COUNT(*) AS cnt
+     FROM transactions
+     WHERE shop_id = ? AND transaction_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)
+     GROUP BY peak_hour
+     ORDER BY cnt DESC
+     LIMIT 1`,
+    [shopId]
+  );
+
+  const [atRiskRows] = await pool.query(
+    `SELECT sc.id, sc.mobile_number, sc.customer_name,
+            COALESCE(b.total_purchases, 0.00) AS total_purchases,
+            COALESCE(b.available_balance, 0.00) AS available_balance,
+            DATEDIFF(NOW(), COALESCE(b.last_transaction_at, sc.created_at)) AS days_inactive
+     FROM shop_customers sc
+     LEFT JOIN customer_loyalty_balances b ON b.shop_customer_id = sc.id AND b.shop_id = sc.shop_id
+     WHERE sc.shop_id = ? AND sc.deleted_at IS NULL
+       AND COALESCE(b.total_purchases, 0) >= 500
+       AND COALESCE(b.last_transaction_at, sc.created_at) <= DATE_SUB(NOW(), INTERVAL 21 DAY)
+     ORDER BY b.available_balance DESC, b.total_purchases DESC
+     LIMIT 5`,
+    [shopId]
+  );
+
+  const formatHour = (h) => {
+    const hr = Number(h);
+    const fmt = (x) => {
+      const mod = x % 24;
+      const suffix = mod >= 12 ? 'PM' : 'AM';
+      const h12 = mod % 12 === 0 ? 12 : mod % 12;
+      return `${h12} ${suffix}`;
+    };
+    return `${fmt(hr)} – ${fmt(hr + 1)}`;
+  };
+
+  const tips = [];
+  if (trendPct !== null) {
+    tips.push({
+      id: 'trend',
+      icon: trendPct >= 0 ? 'trending-up' : 'pulse',
+      tone: trendPct >= 0 ? 'success' : 'warning',
+      title:
+        trendPct >= 0
+          ? `Sales today are +${trendPct}% above your 6-day avg`
+          : `Sales today are ${Math.abs(trendPct)}% below your 6-day avg`,
+      detail: `6-day daily average: ₹${avgPrev6.toFixed(0)}`,
+    });
+  }
+
+  if (peakRow && peakRow.cnt >= 2) {
+    tips.push({
+      id: 'peak',
+      icon: 'time-outline',
+      tone: 'primary',
+      title: `Peak rush hour: ${formatHour(peakRow.peak_hour)}`,
+      detail: `${peakRow.cnt} bills in this hour over the last 30 days`,
+    });
+  }
+
+  if (atRiskRows.length > 0) {
+    const top = atRiskRows[0];
+    tips.push({
+      id: 'winback',
+      icon: 'sparkles',
+      tone: 'secondary',
+      title: `${atRiskRows.length} VIP customer${atRiskRows.length > 1 ? 's' : ''} haven't visited in 21+ days`,
+      detail: `Top: ${top.customer_name || top.mobile_number} (${top.days_inactive}d ago, ₹${Number(top.available_balance).toFixed(0)} pts)`,
+      actionScreen: 'InactiveCustomers',
+      actionLabel: 'Win Back',
+    });
+  }
+
+  return {
+    dailySeries,
+    avgDailySales: Number(avgPrev6.toFixed(2)),
+    todaySales: Number(todaySales.toFixed(2)),
+    trendPct,
+    peakHourLabel: peakRow ? formatHour(peakRow.peak_hour) : null,
+    atRiskVipCount: atRiskRows.length,
+    topAtRiskCustomer: atRiskRows[0] || null,
+    tips,
+  };
+}
+
 module.exports = {
   getDashboardSummary,
   getSalesReport,
   getCustomerReport,
   exportTransactionsCsv,
   getInactiveCustomers,
+  getAiInsights,
 };

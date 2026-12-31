@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { AppState, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { PrimaryButton, SecondaryButton } from '../../components/UI';
 import { COLORS } from '../../theme/colors';
@@ -99,6 +99,21 @@ export default function AutoCaptureSetupScreen() {
     }, [refreshStatus])
   );
 
+  const handleShareDiagnostics = useCallback(async () => {
+    if (!diagReport) return;
+    const summaryText = [
+      `Prince Points Auto-Capture Diagnostics`,
+      `Device: ${diagReport.manufacturer || manufacturer} (SDK ${diagReport.sdkInt || '?'})`,
+      `Permission: ${diagReport.permissionGranted}`,
+      `Service Connected: ${diagReport.serviceConnected} (rebindAttempted=${diagReport.rebindAttempted})`,
+      `Battery Unrestricted: ${diagReport.batteryIgnored}`,
+      `Pending Count: ${diagReport.pendingCount}`,
+      `Recent Logs:`,
+      ...(diagReport.debugLogs && diagReport.debugLogs.length > 0 ? diagReport.debugLogs : ['(none)']),
+    ].join('\n');
+    await Share.share({ message: summaryText });
+  }, [diagReport, manufacturer]);
+
   const lowerMfg = manufacturer.toLowerCase();
   const matchedGuide = OEM_GUIDES.find((g) => g.match.some((k) => lowerMfg.includes(k)));
 
@@ -178,6 +193,9 @@ export default function AutoCaptureSetupScreen() {
                 All checks passed! If a payment still does not appear, send ₹1 UPI and check Section 4 below for UNSUPPORTED_PKG logs.
               </Text>
             )}
+            <View style={{ marginTop: 10 }}>
+              <SecondaryButton title="Share Diagnostic Report" onPress={handleShareDiagnostics} />
+            </View>
           </View>
         ) : null}
       </View>

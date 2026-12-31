@@ -137,7 +137,17 @@ class PaymentNotificationService : NotificationListenerService() {
     val notif = sbn.notification ?: return
     // Ignore ongoing service notifications (e.g. PhonePe Business soundbox/foreground) & group summaries
     if ((notif.flags and Notification.FLAG_ONGOING_EVENT) != 0) return
-    if ((notif.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
+    if ((notif.flags and Notification.FLAG_GROUP_SUMMARY) != 0) {
+      if (SUPPORTED_PACKAGES.containsKey(sbn.packageName)) {
+        val sumTitle = notif.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim() ?: ""
+        val sumText = notif.extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim() ?: ""
+        val sumCombined = "\$sumTitle \$sumText".trim()
+        if (sumCombined.isNotEmpty()) {
+          saveDebugLog(applicationContext, "IGNORED_SUMMARY (\${sbn.packageName}): \${sumCombined.take(120)}")
+        }
+      }
+      return
+    }
 
     val extras = notif.extras ?: return
     val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim() ?: ""

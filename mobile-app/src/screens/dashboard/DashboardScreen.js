@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AppState, View, Text, Image, ScrollView, RefreshControl, StyleSheet, TouchableOpacity } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import apiClient, { getApiErrorMessage } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
@@ -25,6 +26,7 @@ export default function DashboardScreen({ navigation }) {
   const { shopProfile } = useAuth();
   const { t } = useLanguage();
   const [summary, setSummary] = useState(null);
+  const [aiInsights, setAiInsights] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [listenerAvailable] = useState(() => isNativeListenerAvailable());
@@ -35,8 +37,18 @@ export default function DashboardScreen({ navigation }) {
   const loadSummary = useCallback(async () => {
     try {
       setError('');
-      const res = await apiClient.get('/dashboard/summary');
-      setSummary(res.data.data);
+      const [summaryRes, insightsRes] = await Promise.allSettled([
+        apiClient.get('/dashboard/summary'),
+        apiClient.get('/dashboard/ai-insights'),
+      ]);
+      if (summaryRes.status === 'fulfilled') {
+        setSummary(summaryRes.value.data.data);
+      } else {
+        setError(getApiErrorMessage(summaryRes.reason));
+      }
+      if (insightsRes.status === 'fulfilled') {
+        setAiInsights(insightsRes.value.data.data);
+      }
     } catch (err) {
       setError(getApiErrorMessage(err));
     }
@@ -262,24 +274,95 @@ export default function DashboardScreen({ navigation }) {
         </View>
       </FadeSlideIn>
 
+      {/* AI Shop Assistant + 7-Day Sales Sparkline */}
+      {aiInsights ? (
+        <FadeSlideIn delay={250} distance={16}>
+          <View style={styles.aiCard}>
+            <View style={styles.aiHeaderRow}>
+              <View style={styles.aiBadge}>
+                <Ionicons name="sparkles" size={14} color="#FFFFFF" />
+                <Text style={styles.aiBadgeText}>AI SHOP ASSISTANT</Text>
+              </View>
+              {aiInsights.peakHourLabel ? (
+                <Text style={styles.aiPeakTag}>Peak: {aiInsights.peakHourLabel}</Text>
+              ) : null}
+            </View>
+
+            {Array.isArray(aiInsights.dailySeries) && aiInsights.dailySeries.length > 0 ? (() => {
+              const maxSale = Math.max(...aiInsights.dailySeries.map((d) => d.sales), 1);
+              return (
+                <View style={styles.chartRow}>
+                  {aiInsights.dailySeries.map((d, idx) => {
+                    const pct = Math.max(8, Math.round((d.sales / maxSale) * 100));
+                    const isToday = idx === aiInsights.dailySeries.length - 1;
+                    return (
+                      <View key={d.dateKey} style={styles.chartCol}>
+                        <View style={styles.chartBarTrack}>
+                          <View
+                            style={[
+                              styles.chartBarFill,
+                              {
+                                height: `${pct}%`,
+                                backgroundColor: isToday ? COLORS.secondary : COLORS.primaryLight,
+                              },
+                            ]}
+                          />
+                        </View>
+                        <Text style={[styles.chartDay, isToday && styles.chartDayToday]}>
+                          {d.dayLabel}
+                        </Text>
+                      </View>
+                    );
+                  })}
+                </View>
+              );
+            })() : null}
+
+            {(aiInsights.tips || []).map((tip) => (
+              <View key={tip.id} style={styles.aiTipRow}>
+                <Ionicons
+                  name={tip.icon || 'bulb-outline'}
+                  size={18}
+                  color={tip.tone === 'warning' ? COLORS.warning : COLORS.primary}
+                  style={{ marginRight: 10, marginTop: 2 }}
+                />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.aiTipTitle}>{tip.title}</Text>
+                  <Text style={styles.aiTipDetail}>{tip.detail}</Text>
+                </View>
+                {tip.actionScreen ? (
+                  <TouchableOpacity
+                    style={styles.aiActionBtn}
+                    onPress={() => navigation.navigate(tip.actionScreen)}
+                  >
+                    <Text style={styles.aiActionBtnText}>{tip.actionLabel || 'Open'}</Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+            ))}
+          </View>
+        </FadeSlideIn>
+      ) : null}
+
       {/* Quick Navigation */}
       <FadeSlideIn delay={280} distance={16}>
         <Text style={styles.sectionTitle}>{t('quickNavigation')}</Text>
         <View style={styles.navGrid}>
           {[
-            { label: t('navRedeem'), screen: 'RedeemTab' },
-            { label: t('navTransactions'), screen: 'TransactionsTab' },
-            { label: t('navInactiveCustomers'), screen: 'InactiveCustomers' },
-            { label: t('navReports'), screen: 'Reports' },
-            { label: t('navSettings'), screen: 'ShopSettings' },
-            { label: t('navAutoCapture'), screen: 'AutoCaptureSetup' },
-            { label: t('navProfile'), screen: 'Profile' },
+            { label: t('navRedeem'), screen: 'RedeemTab', icon: 'gift-outline' },
+            { label: t('navTransactions'), screen: 'TransactionsTab', icon: 'receipt-outline' },
+            { label: t('navInactiveCustomers'), screen: 'InactiveCustomers', icon: 'person-remove-outline' },
+            { label: t('navReports'), screen: 'Reports', icon: 'bar-chart-outline' },
+            { label: t('navSettings'), screen: 'ShopSettings', icon: 'settings-outline' },
+            { label: t('navAutoCapture'), screen: 'AutoCaptureSetup', icon: 'notifications-outline' },
+            { label: t('navProfile'), screen: 'Profile', icon: 'person-circle-outline' },
           ].map((item) => (
             <ScalePressable
               key={item.screen}
               style={styles.navChip}
               onPress={() => navigation.navigate(item.screen)}
             >
+              <Ionicons name={item.icon} size={16} color={COLORS.primary} style={{ marginRight: 6 }} />
               <Text style={styles.navChipText}>{item.label}</Text>
             </ScalePressable>
           ))}
@@ -287,6 +370,7 @@ export default function DashboardScreen({ navigation }) {
             style={[styles.navChip, { borderColor: COLORS.secondary }]}
             onPress={() => shareShopPosterPdf(shopProfile)}
           >
+            <Ionicons name="qr-code-outline" size={16} color={COLORS.secondary} style={{ marginRight: 6 }} />
             <Text style={[styles.navChipText, { color: COLORS.secondary }]}>{t('navShopPoster')}</Text>
           </ScalePressable>
         </View>
@@ -351,11 +435,82 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
     borderRadius: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
+    paddingVertical: 11,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
     elevation: 1,
   },
   navChipText: { fontSize: 14, fontWeight: '700', color: COLORS.primary },
+  aiCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 18,
+    padding: 16,
+    marginBottom: 18,
+    borderWidth: 1,
+    borderColor: '#C7D2FE',
+    elevation: 2,
+  },
+  aiHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  aiBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 20,
+    gap: 5,
+  },
+  aiBadgeText: { color: '#FFFFFF', fontSize: 11, fontWeight: '800', letterSpacing: 0.5 },
+  aiPeakTag: { fontSize: 12, fontWeight: '700', color: COLORS.textMuted },
+  chartRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-end',
+    height: 76,
+    paddingVertical: 6,
+    paddingHorizontal: 4,
+    backgroundColor: COLORS.background,
+    borderRadius: 12,
+    marginBottom: 12,
+  },
+  chartCol: { flex: 1, alignItems: 'center', height: '100%', justifyContent: 'flex-end' },
+  chartBarTrack: {
+    width: 14,
+    height: 46,
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    backgroundColor: '#E2E8F0',
+    borderRadius: 7,
+    overflow: 'hidden',
+  },
+  chartBarFill: { width: '100%', borderRadius: 7 },
+  chartDay: { fontSize: 10, fontWeight: '600', color: COLORS.textMuted, marginTop: 4 },
+  chartDayToday: { color: COLORS.secondary, fontWeight: '900' },
+  aiTipRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  aiTipTitle: { fontSize: 13, fontWeight: '800', color: COLORS.text },
+  aiTipDetail: { fontSize: 12, color: COLORS.textMuted, marginTop: 1 },
+  aiActionBtn: {
+    backgroundColor: COLORS.secondaryLight,
+    borderWidth: 1,
+    borderColor: COLORS.secondary,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    marginLeft: 8,
+  },
+  aiActionBtnText: { fontSize: 12, fontWeight: '800', color: COLORS.secondary },
   autoBanner: {
     backgroundColor: COLORS.primarySoft,
     borderRadius: 14,

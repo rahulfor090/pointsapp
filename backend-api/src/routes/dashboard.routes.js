@@ -14,6 +14,15 @@ router.get('/dashboard/summary', authenticateShopkeeper, requireVerifiedShop, as
   }
 });
 
+router.get('/dashboard/ai-insights', authenticateShopkeeper, requireVerifiedShop, async (req, res, next) => {
+  try {
+    const insights = await dashboardService.getAiInsights(req.auth.shopId);
+    return sendSuccess(res, insights);
+  } catch (err) {
+    return next(err);
+  }
+});
+
 router.get('/reports/sales', authenticateShopkeeper, requireVerifiedShop, async (req, res, next) => {
   try {
     const report = await dashboardService.getSalesReport(req.auth.shopId, req.query);
